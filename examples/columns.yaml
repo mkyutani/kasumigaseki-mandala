@@ -1,0 +1,35 @@
+# columns（段組み）の YAML の例。<base>.yaml に複写して書く。
+# 「〜字まで」「〜個」は分量の目安（A4・本文 6pt。verify.py が確認する）。
+layout: columns
+title: 〇〇政策の動向
+subtitle: 2026年6月〜10月
+meta: 府省庁の会議資料・閣議決定など○件から作成   # 右肩。2 行以内
+materials:                   # 材料。書き方は picture.yaml と同じ（path・url・dir）
+  - {id: m1, path: 資料/会議資料1.pdf, title: 〇〇会議(第7回) 事務局資料}
+  - {id: m2, url: "https://www.example.go.jp/…/shiryo2.pdf"}
+font_pt: 6
+sources: inline              # 項目の出典を灰色で末尾に表示する | none
+columns: 4                   # 列の数
+# accent: 2E75B6             # 色を指定されたときだけ書く（2E75B6 C55A11 00707A 5B2C83 38761D A61C3C 7F6000 のどれか）
+footer: "出典: 各府省庁の公表資料をもとに作成"
+
+lead: 全体の結論を 2〜4 文で書く（材料にある範囲で）。200 字まで
+timeline:                    # 5〜7 区切り。月（または期）ごとに 1〜2 行、1 行 18 字まで
+  - when: 6月
+    items: [〇〇戦略を閣議決定, "〇〇に **5兆円**"]
+  - when: 2027年度〜
+    future: true             # 今後の予定の区切り
+    items: [〇〇法の施行]
+sections:                    # 6〜9 個。heading 16 字まで（番号は描画時に採番する）。項目は 1 節 4〜9 個、全体 50〜60 個・本文 3,500〜4,000 字
+  - heading: 〇〇の活用
+    items:
+      - date: 7/14・9/29
+        text: 〇〇アドバイザリーボード   # 25 字まで。見出しの行（date＋text＋src）は 32 字まで
+        points: ["全府省庁で利用開始、**252システム**に拡大", 次期ガイドラインを年度内に改定]   # 1〜3 個、1 つ 28 字まで
+        src: [〇〇AB(5)(6)]
+        from: [m1]
+  - heading: 〇〇の基盤
+    items:
+      - {date: 8/29, text: 〇〇省 概算要求, points: ["〇〇関係 **1兆9,913億円**"], src: [概算要求], from: [m2]}
+notes:                       # 1〜3 件、1 件 130 字まで。数字の食い違いなど、掲載しなかった理由（材料にあれば）
+  - 〇〇の件数は資料により異なる（m1 は 252、m2 は 250）。m1 に合わせた

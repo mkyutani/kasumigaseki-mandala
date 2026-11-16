@@ -1,0 +1,4 @@
+# scripts/ の Python に必要なパッケージ（run --setup が venv にインストールする。import 名は run の MODULES）
+python-pptx
+Pillow            # 図の切り出し・ページの一覧画像
+PyYAML            # 仕様 YAML

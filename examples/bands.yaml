@@ -1,0 +1,152 @@
+# 上の帯（formula）と下の帯（band）の型の例（picture）。この例をそのまま描画した見本が bands.pdf。
+# 材料に合う型を formula_types・band_types から 1 つずつ選び、その値を <base>.yaml の formula:・band: に複写して書く。
+# 選び方: 材料の言葉で決める（「柱」→ product・pillars、「総額」→ sum、「好循環」→ cycle、「転換」→ shift、「両立」→ balance、
+#   「KPI・目標値」→ targets・kpi、「工程表」→ roadmap、「概算要求」→ budget）。材料に無い骨格は作らない。決め手が無ければ product＋schedule
+# 字数の目安（verify.py が確認する）: 上の帯の項の text は 12 字まで、sub は項の数で変わる（3 つまで 30・4 つ 25・5 つ 18・6 つ 15 字）。
+#   下の帯の箱の text は「108 ÷ 箱の数」字まで（6 個で 18 字）、label は 10 字まで（schedule は 7 字）
+# {…}・[…] の中で「,」を含む値（1兆2,000億円 など）は "…" で囲む（囲まないと「,」で切れる）
+
+formula_types:
+  product:     # 掛け算（既定）。柱が掛け合わさって効果を生む計画。項 2〜3 個
+    type: product
+    terms: [{text: 柱1, sub: 柱の中身}, {text: 柱2, sub: 柱の中身}, {text: 柱3, sub: 柱の中身}]
+    ops: ["＋", "×"]           # 項の間の記号（既定は ×）
+    group: [0, 1]              # i〜j 番目（0 始まり）の項を括弧で囲む（(A ＋ B) × C）。省略で括弧なし
+    result: {text: 中心の概念, sub: 計画の副題など}
+    goal: {text: 計画が掲げる目標, sub: 根拠の文書}
+  sum:         # 積み上げ。経済対策・補正予算・政策パッケージ。項 2〜5 個に value（金額）
+    type: sum
+    terms:
+      - {text: 物価高への対応, value: 3.2兆円}
+      - {text: 成長投資, value: 1.1兆円}
+      - {text: 防災・減災, value: 0.9兆円}
+    result: {text: 総合経済対策, value: 5.2兆円, sub: 財政支出}
+  chain:       # 連鎖。因果の道筋を示す戦略。項 3〜5 個
+    type: chain
+    terms: [{text: 国内投資, sub: 官民で拡大}, {text: 生産性向上}, {text: 賃上げ, sub: 物価上昇を上回る}, {text: 消費拡大}]
+    goal: {text: 成長型経済, sub: 〇〇戦略}
+  cycle:       # 好循環。項 3〜4 個。name に循環の名前
+    type: cycle
+    terms: [{text: 賃上げ}, {text: 消費の拡大}, {text: 企業収益の向上}, {text: 投資の拡大}]
+    name: 成長と分配の好循環
+    goal: {text: 持続的な成長}
+  shift:       # 転換。構造転換を掲げる文書。項 2 個（label を省略すると「これまで」「これから」）
+    type: shift
+    terms:
+      - {text: コストカット型経済, sub: 低い賃金・低い投資}
+      - {text: 成長型経済, sub: 高い付加価値・高い賃金}
+    goal: {text: "GDP 1,000兆円", sub: 2040年度}
+  balance:     # 両立。二律背反の両立。項 2 個
+    type: balance
+    terms: [{text: 利活用の促進, sub: データ連携・AI活用}, {text: 安全・安心, sub: 個人情報の保護}]
+    result: {text: 両立}
+    goal: {text: 信頼できるデジタル社会}
+  pillars:     # 柱と土台。基本方針の体系（3 本柱＋基盤）。柱 3〜5 本。goal は 30 字まで
+    type: pillars
+    goal: {text: 誰もが安心して暮らせる強靱な地域社会, sub: 〇〇基本計画}
+    terms: [{text: 防災, sub: 事前防災の徹底}, {text: 医療・福祉, sub: 地域包括ケア}, {text: 交通, sub: 地域の足の確保}, {text: 産業, sub: 地域産業の振興}]
+    base: {text: デジタル基盤, sub: 共通の基盤を全国に整備}
+  targets:     # 数値目標。数値目標が骨格の計画。項 3〜5 個（when・text・value）
+    type: targets
+    terms:
+      - {when: 2030年, text: 名目GDP, value: 600兆円}
+      - {when: 毎年, text: 賃上げ率, value: 5%}
+      - {when: 2030年度, text: 民間投資, value: 135兆円}
+      - {when: 2035年, text: 再エネ比率, value: 40%}
+  phases:      # 段階。期間を区切る計画。項 2〜4 個（when・text・sub）
+    type: phases
+    terms:
+      - {when: 2026〜2027年度, text: 集中取組期間, sub: 制度の整備}
+      - {when: 2028〜2030年度, text: 加速期間, sub: 全国へ展開}
+      - {when: 2031年度〜, text: 定着期間, sub: 自走化}
+    goal: {text: 2035年の姿}
+  ratio:       # 比率。指標の定義で施策を整理できるもの（材料が指標を定義しているときだけ）。terms は分子・分母の 2 つ
+    type: ratio
+    result: {text: 労働生産性}
+    terms:
+      - {text: 付加価値, sub: "↑ 高付加価値化・価格転嫁"}
+      - {text: 労働投入, sub: "↓ 省力化投資・DX"}
+    goal: {text: 2030年に 1.5倍}
+  none:        # 上の帯を描画しない（理念を示す文書。要旨の行だけにする）
+    type: none
+
+band_types:
+  schedule:    # これから（既定）。今後の予定。5〜6 個。label 7 字まで
+    type: schedule
+    items:
+      - {label: 8月末, text: 概算要求}
+      - {label: 秋, text: 〇〇法案の提出}
+      - {label: 年末, text: 〇〇計画の改定}
+      - {label: 2027年度, text: 新制度の開始}
+      - {label: 2030年度, text: 中間評価}
+  roadmap:     # 工程表。複数年度の計画。periods 3〜6 列、lanes 2〜3 行
+    type: roadmap
+    periods: [2026年度, 2027年度, 2028年度, 2029年度, 2030年度]
+    lanes:
+      - name: 制度整備
+        bars: [{from: 2026年度, to: 2026年度, text: 法案提出}, {from: 2027年度, to: 2030年度, text: 新制度の運用・見直し}]
+      - name: 基盤整備
+        bars: [{from: 2026年度, to: 2028年度, text: 共通基盤の構築}, {from: 2029年度, to: 2030年度, text: 全国展開}]
+      - name: 人材育成
+        bars: [{from: 2027年度, to: 2030年度, text: 毎年 1万人を育成}]
+  budget:      # 予算。概算要求・補正予算。3〜7 個（value は金額）
+    type: budget
+    title: 概算要求
+    items:
+      - {label: 〇〇省, value: "1兆2,000億円", text: 〇〇の整備}
+      - {label: 〇〇庁, value: "3,500億円", text: 〇〇の推進}
+      - {label: 〇〇府, value: 800億円, text: 〇〇の実証}
+    total: {label: 合計, value: "1兆6,300億円"}
+  kpi:         # 指標。KPI を掲げる計画。3〜5 個（label・now・target・when）
+    type: kpi
+    items:
+      - {label: テレワーク実施率, now: 25%, target: 40%, when: 2030年}
+      - {label: 行政手続のオンライン化, now: 60%, target: 100%, when: 2028年度}
+      - {label: デジタル人材, now: 100万人, target: 330万人, when: 2030年度}
+  actors:      # 主体別の役割。役割分担を述べる資料。3〜6 個（label は主体）
+    type: actors
+    items:
+      - {label: 国, text: 制度設計と財政支援}
+      - {label: 自治体, text: 地域の計画策定と実施}
+      - {label: 企業, text: 投資と技術開発}
+      - {label: 大学・研究機関, text: 人材育成と研究}
+      - {label: 国民, text: 参加と活用}
+  structure:   # 推進体制。司令塔・会議体が要点の資料。末端の会議体 2〜5 個
+    type: structure
+    nodes:
+      - name: 〇〇戦略本部
+        sub: 本部長 内閣総理大臣
+        children:
+          - name: 〇〇会議
+            sub: 有識者
+            children: [{name: 〇〇WG}, {name: 〇〇WG}]
+          - name: 〇〇推進会議
+            sub: 関係府省
+            children: [{name: 〇〇タスクフォース}]
+  laws:        # 法制度。法整備・制度改正。3〜6 個（status: 成立・施行・審議中・提出・検討中など）
+    type: laws
+    items:
+      - {label: 〇〇推進法, status: 成立, text: 2026年6月公布}
+      - {label: 〇〇法改正案, status: 審議中, text: 次期国会に提出}
+      - {label: 〇〇制度, status: 検討中, text: 年内に方向性}
+  issues:      # 残る課題。審議会の中間まとめ・論点整理。3〜6 個（label を省略すると「課題 1」…）
+    type: issues
+    items:
+      - {text: 財源の確保}
+      - {text: 人材の不足}
+      - {text: 地域間の格差}
+      - {text: 制度間の調整}
+  global:      # 海外の動向。国際競争のテーマ。3〜6 個（label は国・地域）
+    type: global
+    items:
+      - {label: 米国, text: 〇〇法で巨額の補助}
+      - {label: EU, text: 〇〇規則を施行}
+      - {label: 中国, text: 国家計画で集中投資}
+      - {label: 英国, text: 〇〇研究所を設立}
+  numbers:     # 数字で見る。規模・実績を印象づけたいとき。3〜6 個（value は数字）
+    type: numbers
+    items:
+      - {value: 20兆円, text: 2030年の市場規模}
+      - {value: 1.2万人, text: 不足する人材}
+      - {value: 3倍, text: 10年間の投資の伸び}
+      - {value: 47, text: 計画を策定した都道府県}

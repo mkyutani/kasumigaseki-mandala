@@ -1,0 +1,162 @@
+# kasumigaseki-mandala
+
+政府資料など内容の詰まった文書を渡すと、それを簡潔に1枚のスライドにまとめた、いわゆる**霞が関曼荼羅**を作成する Claude Code のスキル。
+
+Claude が使う手順書は [SKILL.md](SKILL.md)。
+
+## 特徴
+
+- **資料を渡すだけで作れる**：PDF・Word・PowerPoint・Excel・Web ページ・Markdown のまとめやメモを、ファイル・フォルダ・URL で渡す。テーマだけを伝えれば、資料探しから始める
+- **2 つの型から選べる**
+
+  | 型 | 見た目 | 向いている用途 |
+  |---|---|---|
+  | `picture`（既定） | 中心の概念を中央に、テーマ（ハブ）を周囲に置き、項目を箇条書きの吹き出しで配置した絵。上に要旨、下に今後の予定など | 政策・施策の全体像を 1 枚の絵で示す |
+  | `columns` | 全体の流れ・時系列の帯の下に、節ごとの色付きの箱を新聞の段組みで並べた一覧 | 動向を漏れなく一覧にする（読む資料） |
+
+- **元資料の図・写真を載せる**（picture）：資料にある写真や図解を切り出して、関係するテーマの近くに置く
+- **内容は資料どおり**：資料に書かれていることだけを載せ、各項目に出典を付ける。数字は資料と照合してから描画する
+- **PowerPoint と PDF で受け取れる**：PowerPoint は図形とテキストで組んであるので、開いてそのまま使える
+- **修正は言葉で頼める**：「この項目を足して」「段組みでも作って」などと依頼すると、作り直す
+- **見た目を選べる**：picture の吹き出しは、白地に色の枠か、枠なしの淡い楕円。上の帯（掛け算・積み上げ・好循環など）と下の帯（今後の予定・工程表・予算など）は 10 種類ずつの型から、資料に合うものを選ぶ（[見本](examples/bands.pdf)）
+
+## 完成例
+
+日本成長戦略会議（第7回）・経済財政諮問会議の合同会議（2026年7月21日）の資料など、公開資料から作成したもの。YAML・PPTX・PDF は [examples/](examples/) にある。picture の図は、元資料の写真の権利に配慮して、同じ大きさの枠に置き換えてある（手元で作ると、資料から切り出した写真が入る）。
+
+**picture（枠の吹き出し）**：[PDF](examples/seicho_senryaku.picture.pdf)・[YAML](examples/seicho_senryaku.picture.yaml)
+
+[![picture の完成例（枠の吹き出し）](images/seicho_senryaku.picture.png)](examples/seicho_senryaku.picture.pdf)
+
+**picture（楕円の吹き出し）**：[PDF](examples/seicho_senryaku.oval.picture.pdf)・[YAML](examples/seicho_senryaku.oval.picture.yaml)
+
+[![picture の完成例（楕円の吹き出し）](images/seicho_senryaku.oval.picture.png)](examples/seicho_senryaku.oval.picture.pdf)
+
+**columns**：[PDF](examples/seicho_senryaku.columns.pdf)・[YAML](examples/seicho_senryaku.columns.yaml)
+
+[![columns の完成例](images/seicho_senryaku.columns.png)](examples/seicho_senryaku.columns.pdf)
+
+## 必要なもの
+
+- Claude Code
+- bash と Python 3.9 以上（python-pptx・Pillow・PyYAML。インストールの手順で用意する）
+
+次の道具は、あれば使う。無いものは、作成の途中でそう報告し、別の手段で補う。
+
+| 道具 | 使う場面 |
+|---|---|
+| poppler（pdftotext・pdftoppm・pdfinfo） | PDF の資料を読む、図を切り出す、仕上がりを画像で確かめる |
+| pandoc | Word・HTML の資料を読む |
+| markitdown | PowerPoint・Excel の資料を読む |
+| curl | URL の資料を取得する |
+| PowerPoint（Windows）と、WSL の `powershell.exe`・`wslpath` | PDF を出力する、文字の折り返しを PowerPoint で確かめる。WSL から Windows の PowerPoint を操作するので、WSL で動かし、`powershell.exe` を呼べる（WSL の既定の設定で PATH にある）ことが必要。`wslpath` は WSL に付属している |
+| LibreOffice | PowerPoint が無いときに PDF を出力する |
+| fontconfig（`fc-match`） | 図の候補のページ一覧に番号を振る書体（BIZ UDPゴシック）を探す。字幅表を作り直すときにも使う |
+
+PowerPoint は BIZ UDPゴシックで作る。Windows 10 以降は標準で入っている。無い環境では代替フォントで表示され、折り返し位置が変わる。
+
+## インストール
+
+1. Claude Code のスキルの置き場所に clone する
+
+   ```sh
+   git clone https://github.com/mkyutani/kasumigaseki-mandala.git ~/.claude/skills/kasumigaseki-mandala
+   ```
+
+2. Python のパッケージを用意する
+
+   ```sh
+   cd ~/.claude/skills/kasumigaseki-mandala
+   scripts/run --setup
+   ```
+
+   `${XDG_CACHE_HOME:-~/.cache}/kasumigaseki-mandala/venv` に venv を作り、[scripts/requirements.txt](scripts/requirements.txt) のパッケージを PyPI からインストールする。必要なパッケージが入った Python（有効な venv、カレントから親をたどって見つかる `.venv`、PATH の `python3`）がすでにあれば、この手順は不要
+
+## 使い方
+
+Claude Code で、スラッシュコマンドか自然な言葉で依頼する。
+
+```
+/kasumigaseki-mandala <name> <資料> [<資料> ...] [--layout picture|columns]
+```
+
+| 引数 | 内容 |
+|---|---|
+| `<name>` | 出力名（拡張子なし）かパス。名前だけなら作業ディレクトリ直下の `work/` に、パスならそのディレクトリに出力する |
+| `<資料>` | ファイル（.pdf .docx .pptx .xlsx .md .txt .html）・フォルダ・URL・会話の中で読んだもの。テーマだけを示すと、Claude が資料を検索して提示し、了承を得てから使う |
+| `--layout` | `picture`（既定）か `columns` |
+
+```
+/kasumigaseki-mandala keikaku 資料/会議資料1.pdf 資料/会議資料2.pdf
+/kasumigaseki-mandala doukou 資料/ --layout columns
+```
+
+自然な言葉でもよい。
+
+- 「この資料を霞が関曼荼羅にして」「ポンチ絵 1 枚にまとめて」→ picture
+- 「段組みで曼荼羅に」「一覧で」→ columns
+- 「楕円で」「枠なしで」→ picture の吹き出しを楕円にする
+
+作成が終わると、PowerPoint・PDF の場所と、使った資料・挿入した図・残った懸念点を報告する。
+
+## 出力
+
+`<base>` は `<出力先>/<name>.<型>`（例 `work/keikaku.picture`）。
+
+| ファイル | 内容 |
+|---|---|
+| `<base>.pptx` | 霞が関曼荼羅（PowerPoint） |
+| `<base>.pdf` | 同じものの PDF |
+| `<base>.yaml` | 内容を記した正本。修正はここに反映して作り直す（PowerPoint を直接直すと、作り直したときに失われる） |
+| `<base>.figures/` | 切り出した図（picture） |
+| `<base>.build/` | 作成の途中のもの（資料の写し・確認用の画像など） |
+
+## 処理の流れ
+
+![処理の流れ: 材料を materials.py がテキストにし、Claude が書き方の例を見て YAML（正本）を書く。picture では figures.py が図を切り出す。verify.py が数字と分量を照合し、render_mandala.py が PPTX を描画し、to_pdf.py が PDF と確認用の PNG を作り、Claude が PNG を確認する。✗ や確認の指摘は YAML に反映して描画し直す](images/flow.png)
+
+Claude が書くのは YAML（正本）だけで、座標・折り返し・はみ出しの判定はスクリプトが行う。
+
+1. **材料の収集**：`materials.py` が材料を `<base>.build/sources/` に複写し、テキストにする（PDF は pdftotext、Word・HTML は pandoc、PowerPoint・Excel は markitdown。URL は curl でダウンロードしてから）
+2. **YAML を書く**：Claude が材料のテキストを読み、[examples/](examples/) の書き方の例（`picture.yaml`・`columns.yaml`・`bands.yaml`）に沿って、項目を漏れなく `<base>.yaml` に書く。picture では項目をハブに再編し、上の帯と下の帯の型を選ぶ
+3. **図の切り出し**（picture）：`figures.py list` が図を抽出できる材料を挙げ、`figures.py fetch` が YAML の `figures[]` に書いたページを画像にする。Claude がその画像を見て `page`・`crop` を YAML に書き、`figures.py crop` が `<base>.figures/<id>.png` に切り出す
+4. **照合**：`verify.py` が、YAML の数字が材料のテキストにあるか（✗）と、字数・個数が分量の目安に収まるか（?）を確認する
+5. **描画**：`render_mandala.py` が YAML から PPTX を作る。箱の高さは、BIZ UDPゴシックの字幅表で行数を見積もり、PowerPoint が使えれば実際に折り返した行数を計測して決め直す。はみ出しは ✗ で出力する
+6. **確認**：`to_pdf.py` が PDF と確認用の PNG を作り、Claude が PNG を見て、文字のはみ出し・箱の重なり・図の切り出しの具合・列の切れ目などを確認する
+
+✗ や確認の指摘は YAML に反映し、4 から描画し直す。図の原稿は [images/flow.pik](images/flow.pik)（[pikslide](https://github.com/mkyutani/pikslide) で描画する）。
+
+## ディレクトリ構成
+
+```
+SKILL.md         Claude が使う手順書
+README.md        この文書
+LICENSE          ライセンス（MIT）
+scripts/         スクリプト（scripts/run 経由で実行する）
+assets/          BIZ UDPゴシックの字幅表（bizudp_widths.json）
+examples/        YAML の書き方の例（picture.yaml・columns.yaml）、上下の帯の型の見本（bands.yaml・bands.pdf）、完成例
+images/          README の図とその原稿
+```
+
+## スクリプト
+
+| スクリプト | 役割 |
+|---|---|
+| `run` | 必要なパッケージが入った Python を選んでスクリプトを実行する。`--setup` でスキル用の venv を作る |
+| `materials.py` | 材料の収集とテキスト化 |
+| `figures.py` | 図の候補の列挙（`list`）、ページの画像化（`fetch`）、切り出し（`crop`） |
+| `verify.py` | 数字の照合と分量の確認 |
+| `render_mandala.py` | YAML から PPTX を描画する（columns の配置もここで行う） |
+| `picture.py` | picture の配置（要旨・中心・ハブ・吹き出し・図・線） |
+| `bands.py` | 上の帯と下の帯（それぞれ 10 種類） |
+| `parts.py` | picture.py・bands.py が共有する描画の部品 |
+| `powerpoint.py` | WSL から PowerPoint を COM で操作する（`measure_lines.ps1` で行数の計測、`export_pdf.ps1` で PDF の出力） |
+| `to_pdf.py` | PPTX を PDF と確認用の PNG にする（PowerPoint、無ければ LibreOffice） |
+| `make_widths.py` | 字幅表（`assets/bizudp_widths.json`）を BIZ UDPゴシックの TTF から作り直す（`fc-match` と、Linux 側に BIZ UDPゴシックが必要） |
+
+## ライセンス
+
+[MIT License](LICENSE)。Copyright (c) 2026 Miki Yutani
+
+- 完成例（`examples/seicho_senryaku.*`・`images/seicho_senryaku.*`）は、内閣官房の公開資料（公共データ利用規約 第1.0版）をもとに作者が加工して作成した。元資料の写真は掲載せず、同じ大きさの枠に置き換えている
+- 字幅表（`assets/bizudp_widths.json`）は、BIZ UDPゴシック（SIL Open Font License 1.1）の字幅から作成した

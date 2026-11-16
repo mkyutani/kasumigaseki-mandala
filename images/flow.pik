@@ -1,0 +1,63 @@
+# kasumigaseki-mandala の内部の処理フロー（README.md の図。pikslide で描画する）。
+#   pikslide images/flow.pik <出力>.pptx --png images/flow.png
+# 上から下へ: 材料をテキストにし、Claude が YAML（正本）を書き、照合・描画・確認する。
+# 右の枝は picture の図の切り出し。左の破線は、✗ や確認の指摘を YAML に反映して描画し直す流れ。
+# 塗りつぶした箱はスクリプト、破線の箱は Claude の作業、波形の箱はファイル。
+
+typeface = "BIZ UDPゴシック"
+medium = 10pt
+small = 8.5pt
+boxwid = 1.9in
+boxht = 0.55in
+step = 0.3in           # 上下の箱の間の矢印の長さ
+side = 0.65in          # 中央の列と左右の箱の間
+wave = 0.6in / 15      # 波形の箱（高さ 0.6in）の下端から、波の中ほどまでの高さ
+
+define script { box $1 bold color bg1 $2 small color bg1 rad 0.08in fill accent1 }
+define claude { box "Claude" bold $1 small $2 small ht 0.6in rad 0.08in fill bg1 stroke accent1 thick dashed }
+define doc { shape flowChartDocument $1 bold $2 small ht 0.6in fill accent6 lighter 60% }
+
+# 中央の列: 上から下へ
+down
+Mat: shape flowChartDocument "材料" bold "PDF・Office の文書" small "Web ページ・Markdown" small ht 0.75in fill bg2
+arrow from Mat.s + (0, 0.75in / 15) down step
+MatPy: script("materials.py", "収集・テキスト化")
+arrow down step
+Src: doc("<id>.txt", "材料のテキスト")
+arrow from Src.s + (0, wave) down step
+Claude1: claude("項目を抽出し", "YAML を書く")
+arrow down step
+Yaml: doc("<base>.yaml", "正本") fill accent6 lighter 30%
+arrow from Yaml.s + (0, wave) down step
+Verify: script("verify.py", "数字の照合・分量")
+arrow down step "✗ が無ければ" small ljust
+Render: script("render_mandala.py", "配置・行数の計測")
+arrow down step
+Pptx: doc("<base>.pptx", "成果物")
+arrow from Pptx.s + (0, wave) down step
+ToPdf: script("to_pdf.py", "PDF・確認用 PNG")
+arrow down step
+Out: doc("<base>.pdf", "review/page.png")
+arrow from Out.s + (0, wave) down step
+Claude2: claude("PNG を見て", "確認する")
+
+# 左: 書き方の例
+Tpl: doc("書き方の例", "examples/*.yaml") with .e at Claude1.w - (side, 0)
+arrow from Tpl.e to Claude1.w
+
+# 右の枝: 図の切り出し（picture）
+FigPy: script("figures.py", "ページ画像・切り出し") with .w at Yaml.e + (side, 0)
+arrow from Yaml.e to FigPy.w "picture" small above
+Figs: doc("<id>.png", "切り出した図") with .n at FigPy.s - (0, step)
+arrow from FigPy.s to Figs.n
+arrow from Figs.s + (0, wave) down until even with Render then to Render.e
+
+# 左の破線: 修正して描画し直す
+loopx = Claude2.w.x - side
+arrow from Claude2.w left until even with (loopx, 0) then up until even with Yaml then to Yaml.w stroke accent2 dashed
+text "✗ や確認の指摘を" small color accent2 "YAML に反映し、" small color accent2 "描画し直す" small color accent2 rjust with .e at (loopx - 0.08in, (Yaml.y + Claude2.y) / 2)
+
+# 凡例（右下）
+box "スクリプト" small color bg1 rad 0.08in fill accent1 wid 1.3in ht 0.28in with .w at (FigPy.w.x, Out.y + 0.2in)
+box "Claude の作業" small rad 0.08in fill bg1 stroke accent1 thick dashed wid 1.3in ht 0.28in with .w at (FigPy.w.x, Out.y - 0.2in)
+shape flowChartDocument "ファイル" small fill accent6 lighter 60% wid 1.3in ht 0.32in with .w at (FigPy.w.x, Out.y - 0.6in)

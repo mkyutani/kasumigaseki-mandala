@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# このスキルのスクリプトを、必要なパッケージ（requirements.txt）がインストールされた Python で実行する
+#   run <スクリプト> [引数...]   <スクリプト> は scripts/ からの相対パス（絶対パスも可）
+#   run --setup                  スキル用の venv を作成し、requirements.txt のパッケージをインストールする（PyPI と通信する）
+#
+# 使用する Python（前から順に。必要なパッケージを import できないものは除外する）:
+#   1. 有効になっている venv（$VIRTUAL_ENV）
+#   2. カレントから親ディレクトリを順に探索して最初に見つかる .venv（uv・mise・poetry などの慣習）
+#   3. このスキルの venv（${XDG_CACHE_HOME:-~/.cache}/kasumigaseki-mandala/venv。--setup が作成する）
+#   4. PATH の python3
+# どれも使えなければ、--setup を案内して停止する（自動ではインストールしない）
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REQS="$HERE/requirements.txt"
+VENV="${XDG_CACHE_HOME:-$HOME/.cache}/kasumigaseki-mandala/venv"
+MODULES="import pptx, PIL, yaml"    # requirements.txt のパッケージの import 名
+
+setup() {
+  mkdir -p "$(dirname "$VENV")"
+  if [ ! -x "$VENV/bin/python3" ]; then
+    if command -v uv >/dev/null 2>&1; then
+      uv venv --python python3 "$VENV"
+    elif ! python3 -m venv "$VENV"; then
+      rm -rf "$VENV"                 # 作成途中の venv を削除する
+      echo "エラー: python3 -m venv で venv を作成できません（venv を作成できる python3 か、uv が必要）" >&2
+      exit 1
+    fi
+  fi
+  if command -v uv >/dev/null 2>&1; then
+    uv pip install --python "$VENV/bin/python3" -r "$REQS"
+  else
+    "$VENV/bin/python3" -m pip install -r "$REQS"
+  fi
+  echo "$VENV に用意しました"
+}
+
+[ $# -ge 1 ] || { echo "使い方: run <スクリプト> [引数...] / run --setup" >&2; exit 2; }
+if [ "$1" = --setup ]; then
+  setup
+  exit 0
+fi
+script="$1"
+shift
+case "$script" in /*) ;; *) script="$HERE/$script" ;; esac
+
+candidates=()
+[ -n "${VIRTUAL_ENV:-}" ] && candidates+=("$VIRTUAL_ENV/bin/python3")
+d="$PWD"
+while :; do
+  if [ -x "$d/.venv/bin/python3" ]; then candidates+=("$d/.venv/bin/python3"); break; fi
+  [ "$d" = / ] && break
+  d="$(dirname "$d")"
+done
+candidates+=("$VENV/bin/python3")
+command -v python3 >/dev/null 2>&1 && candidates+=("$(command -v python3)")
+
+tried=()
+for py in "${candidates[@]}"; do
+  [ -x "$py" ] || continue
+  if "$py" -c "$MODULES" 2>/dev/null; then
+    exec "$py" "$script" "$@"
+  fi
+  tried+=("$py")
+done
+echo "エラー: python-pptx・Pillow・PyYAML がインストールされた Python がありません（パッケージが不足していたもの: ${tried[*]:-なし}）。$HERE/run --setup で $VENV に用意できます（PyPI と通信する）" >&2
+exit 1

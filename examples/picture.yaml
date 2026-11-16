@@ -1,0 +1,55 @@
+# picture（絵の曼荼羅）の YAML の例。<base>.yaml に複写して書く。
+# 「〜字まで」「〜個」は分量の目安（A4・本文 6pt。verify.py が確認する）。
+layout: picture
+title: 〇〇政策の動向
+subtitle: 2026年6月〜10月
+meta: 府省庁の会議資料・閣議決定など○件から作成   # 右肩。2 行以内
+materials:                   # 材料。項目の from から id で参照する。パスは ~ と作業ディレクトリからの相対が使える
+  - {id: m1, path: 資料/会議資料1.pdf, title: 〇〇会議(第7回) 事務局資料}   # ファイル（.pdf .docx .pptx .xlsx .md .txt .html）
+  - {id: m2, url: "https://www.example.go.jp/…/shiryo2.pdf"}             # URL
+  - {id: m3, path: notes/動向のまとめ.md}                                 # Markdown のまとめ・スライドの原稿・メモ
+  - {id: m4, dir: 資料/}                                                 # フォルダ（中のファイルが m4-1, m4-2 … になる）
+font_pt: 6
+sources: inline              # 項目の出典を灰色で末尾に表示する | none
+footer: "出典: 各府省庁の公表資料をもとに作成。図は各資料から引用"
+figure_size: 1.0             # 図の大きさの倍率（既定 1.0。0.85〜1.5）
+callout: frame               # 吹き出し。frame（既定。白地に色の枠）| oval（枠なし・淡い色の楕円。配置・分量は frame と同じ）
+# accent: 2E75B6             # 色を指定されたときだけ書く（2E75B6 C55A11 00707A 5B2C83 38761D A61C3C 7F6000 のどれか）
+
+formula:                     # 上の帯。資料全体の論理の骨格。型（type）は bands.yaml の 10 種類から選ぶ（ここは product）
+  type: product              # 掛け算「項 × 項 ＝ 結果 ⇒ 目標」。項は資料が掲げる柱（材料に無ければ骨格を作らない）
+  terms:                     # 2〜3 個。text 12 字まで、sub 18 字まで（項が 2 つなら 25 字まで）。result・goal も同じ
+    - {text: 柱1, sub: 柱の中身}
+    - {text: 柱2, sub: 柱の中身}
+    - {text: 柱3, sub: 柱の中身}
+  ops: ["＋", "×"]           # 項の間の記号（既定は ×）
+  group: [0, 1]              # i〜j 番目（0 始まり）の項を括弧で囲む（(A ＋ B) × C）。省略で括弧なし
+  result: {text: 中心の概念, sub: 計画の副題など}
+  goal: {text: 計画が掲げる目標, sub: 根拠の文書}
+tagline: {text: "〇〇を「**強調したい語**」に ── …"}   # 資料全体の要旨を一文で。55 字まで
+center: {text: 中心の概念, sub: 司令塔の会議など}                       # text 12 字まで、sub 30 字まで
+
+hubs:                        # 6〜8 個（左上から時計回り）。name 16 字まで。項目は 1 ハブ 4〜6 個、全体 35〜45 個・本文 2,700〜3,000 字
+  - name: 〇〇の活用
+    figure: fig1             # 図の id。外周の角のハブには 2 枚まで縦に配置できる（figure: [fig1, fig2]）
+    items:
+      - date: 7/14・9/29      # 日付（または分野名）。8 字まで
+        text: 〇〇アドバイザリーボード   # 見出し（出来事）。15〜25 字
+        points: ["全府省庁で利用開始、**252システム**に拡大", 次期ガイドラインを年度内に改定]   # 1〜3 個、1 つ 25 字まで。1 項目（date＋text＋points）は平均 70 字・最大 110 字
+        src: [〇〇AB(5)(6)]    # 1 件・8 字まで（材料が 1 つならページ番号 p15 だけでよい）
+        from: [m1]
+  - name: 〇〇の基盤
+    items:
+      - {date: 8/29, text: 〇〇省 概算要求, points: ["〇〇関係 **1兆9,913億円**"], src: [概算要求], from: [m2]}
+band:                        # 下の帯。今後と補足情報。型（type）は bands.yaml の 10 種類から選ぶ（ここは schedule）
+  type: schedule             # これから。5〜6 個、label 7 字まで、text 18 字まで
+  items:
+    - {label: 8月末, text: 概算要求}
+    - {label: 年末, text: 〇〇計画の改定}
+figures:                     # 全体 4〜6 枚
+  - id: fig1
+    doc: m2                  # 材料の id・PDF か画像のパス・URL
+    page: 6                  # PDF のページ（画像なら書かない）
+    crop: [0.0, 0.07, 1.0, 1.0]   # 左・上・右・下の比。省略で全体
+    caption: 〇〇の実証機（〇〇社）   # 元資料の写真に付記された名前
+  - {id: fig2, doc: 資料/〇〇.png, hub: 〇〇の活用}   # 追加の図: ハブの figure から参照しない図は余白に入る（hub を書けばそのハブの近く）。材料から切り出した図だけ

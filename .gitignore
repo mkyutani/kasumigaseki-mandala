@@ -1,0 +1,9 @@
+# 作業の出力（資料の写し・途中のもの・成果物）
+work/
+*.build/
+*.figures/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
