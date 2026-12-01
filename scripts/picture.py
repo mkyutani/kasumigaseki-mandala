@@ -26,7 +26,9 @@
     色                 ハブの色は、テーマの色（タイトルから決める。accent で指定）から YAML の順にサイクル
                        （render_mandala.CYCLE）を回す
     吹き出しの形       callout: frame（既定。白地に色の枠）| oval（枠なし・淡い色の楕円。配置は同じで、文字の箱の後ろに
-                       楕円を敷く。楕円どうしは重なってよい。背景の淡い楕円は描画しない）
+                       楕円を敷く。楕円どうしは重なってよい。背景の淡い楕円は描画しない）。em: true の項目は、
+                       文字をすべて太字にして見出しの行（日付・text）に下線を引き、frame では枠を EM_LINE に太く、
+                       oval では楕円を濃くする
     描画の順           線（中心と札、札と吹き出し）・淡い色の領域 → 図 → 吹き出し → サブタイトル → 札 → 中心
   下の帯（band）       今後と補足情報。bands.py の 10 種類（既定は schedule「これから」）
 配置できなかった吹き出し・サブタイトルは除外して「✗」で報告する（文字は縮小しない）。引き出し線がほかのハブの部品を
@@ -60,6 +62,7 @@ USE = {
 APART_X, APART_Y = 3 * M.MM, 6 * M.MM
 OVAL_K = math.sqrt(2)              # 楕円の大きさ（文字の箱の幅・高さの倍率。√2 で箱の四隅が楕円に接する）
 OVAL_TINT = 0.88                   # 楕円の塗り（ハブの色を白と混合する割合。淡くして文字を読みやすく）
+EM_LINE, EM_OVAL_TINT = 2.0, 0.75  # 強調する項目（em: true）の枠の太さ（pt。ほかは 0.75）と楕円の塗り
 # 引き出し線がほかのハブの部品を「横切る」とみなす、小さいほうの面積の割合（cut_frac()）。完成例を 40 通りに
 # 並べ替えて描画した 13 本の交差で、目視で問題の無いものは 0.013 以下、紛らわしいものは 0.043 以上だった
 CROSS_MIN = 0.03
@@ -566,13 +569,15 @@ def place_subs(subs, placed, c_rect, canvas, max_w, report):
 
 
 def callout_paras(it, pt, color, sources):
-    """吹き出しの段落。見出しの行（日付・text・出典）と、points の箇条書き（・で字下げ）。"""
+    """吹き出しの段落。見出しの行（日付・text・出典）と、points の箇条書き（・で字下げ）。em: true なら太字。"""
     head = {"runs": M.item_runs(it, pt, color, sources), "pt": pt}
+    head["u"] = M.head_underline(it, 0, head["runs"], sources)
     pts = it.get("points") or []
     if pts:
         head["after"] = pt * 0.2
     hang = M._w("・", False) * pt
-    return [head] + [{"runs": [("・", pt, False, color)] + M.emph_runs(x, pt), "pt": pt, "hang": hang}
+    em = bool(it.get("em"))
+    return [head] + [{"runs": [("・", pt, False, color)] + M.emph_runs(x, pt, em), "pt": pt, "hang": hang}
                      for x in pts]
 
 
@@ -1007,11 +1012,13 @@ def draw_canvas(slide, spec, x, y, w, h, pt, report, fig_dir: Path):
     # 4) 図・吹き出し・札・中心
     if oval:     # 楕円を先にすべて描画し、文字はすべてその上に置く（楕円どうしは重なってよい。文字の箱は重ならない）
         for hub, color, hr, figs, callouts, _ in placed:
-            for (bx, by, bw, bh), _ in callouts:
+            for (bx, by, bw, bh), ps in callouts:
                 mx, my = bx + bw / 2, by + bh / 2
+                em = bool(item_of.get(id(ps), {}).get("em"))
                 ex0, ex1 = max(x, mx - bw * OVAL_K / 2), min(x + w, mx + bw * OVAL_K / 2)   # 絵の面からはみ出さない
                 ey0, ey1 = max(y, my - bh * OVAL_K / 2), min(y + h, my + bh * OVAL_K / 2)
-                M.box(slide, ex0, ey0, ex1 - ex0, ey1 - ey0, fill=tint(color, OVAL_TINT), shape=MSO_SHAPE.OVAL)
+                M.box(slide, ex0, ey0, ex1 - ex0, ey1 - ey0, fill=tint(color, EM_OVAL_TINT if em else OVAL_TINT),
+                      shape=MSO_SHAPE.OVAL)
     for path, (fx, fy, fw, fh), cap_ps, crect in [f for p in placed for f in p[3]] + extras:
         pic = slide.shapes.add_picture(str(path), Pt(fx), Pt(fy), Pt(fw), Pt(fh))
         if not has_alpha(path):                      # 透過のある画像（白地図など）には枠線を付けない
@@ -1026,8 +1033,9 @@ def draw_canvas(slide, spec, x, y, w, h, pt, report, fig_dir: Path):
         for (bx, by, bw, bh), ps in callouts:
             if oval:     # 枠も塗りもない文字の箱（楕円の上）
                 M.write_paras(M.box(slide, bx, by, bw, bh), ps)
-            else:        # 白地にハブの色の枠
-                b = rounded(M.box(slide, bx, by, bw, bh, fill="FFFFFF", line=color, line_w=0.75), 0.18)
+            else:        # 白地にハブの色の枠（強調する項目は太い枠）
+                lw = EM_LINE if item_of.get(id(ps), {}).get("em") else 0.75
+                b = rounded(M.box(slide, bx, by, bw, bh, fill="FFFFFF", line=color, line_w=lw), 0.18)
                 M.write_paras(b, ps)
         if cap:      # サブタイトル: 淡いハブの色の箱（吹き出しの枠とも札の塗りとも見分ける）
             M.write_paras(rounded(M.box(slide, *cap[0], fill=tint(color, SUB_TINT)), 0.3), cap[1])

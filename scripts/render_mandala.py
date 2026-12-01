@@ -130,14 +130,24 @@ def emph_runs(text: str, pt: float, bold=False, color=None):
 
 
 def item_runs(item: dict, pt: float, color: str, sources: str):
+    """項目の見出しの行（日付・text・出典）。em: true の項目は text も太字（出典は灰色の細字のまま）。
+    下線は head_underline() が決める。"""
     runs = []
     if item.get("date"):
         runs.append((f"{item['date']} ", pt, True, color))
-    runs += emph_runs(item.get("text", ""), pt)
+    runs += emph_runs(item.get("text", ""), pt, bool(item.get("em")))
     if sources == "inline" and item.get("src"):
         src = item["src"] if isinstance(item["src"], list) else [item["src"]]
         runs.append(("〔" + "；".join(src) + "〕", pt * 0.85, False, GRAY))
     return runs
+
+
+def head_underline(item: dict, start: int, runs: list, sources: str):
+    """em: true の項目の見出しの段落に付ける、下線の run の範囲 (start, 出典の手前)。それ以外は (0, 0)。
+    下線は字の幅を変えないので、折り返し（行数の見積もり・計測）には関係しない。"""
+    if not item.get("em"):
+        return (0, 0)
+    return (start, len(runs) - (1 if sources == "inline" and item.get("src") else 0))
 
 
 # ---------- PPTX への書き込み ----------
@@ -204,12 +214,15 @@ def write_paras(shape, paras, anchor=MSO_ANCHOR.TOP, align=PP_ALIGN.LEFT):
             pPr = para._p.get_or_add_pPr()
             pPr.set("marL", str(int(Pt(p["hang"]))))
             pPr.set("indent", str(-int(Pt(p["hang"]))))
-        for text, pt, bold, color in p["runs"]:
+        u0, u1 = p.get("u", (0, 0))                   # 下線を引く run の範囲（強調する項目の見出し）
+        for k, (text, pt, bold, color) in enumerate(p["runs"]):
             r = para.add_run()
             r.text = text
             r.font.size = Pt(pt)
             r.font.bold = bool(bold)
             r.font.color.rgb = _rgb(color or "000000")
+            if u0 <= k < u1:
+                r.font.underline = True
             _set_face(r)
 
 
@@ -352,10 +365,10 @@ def section_groups(sec, pt, color, sources):
     bullet = "・"
     hang = _w(bullet, False) * pt
     for it in sec.get("items", []):
-        g = [{"runs": [(bullet, pt, False, color)] + item_runs(it, pt, color, sources),
-              "pt": pt, "hang": hang, "after": pt * 0.25}]
+        runs = [(bullet, pt, False, color)] + item_runs(it, pt, color, sources)
+        g = [{"runs": runs, "pt": pt, "hang": hang, "after": pt * 0.25, "u": head_underline(it, 1, runs, sources)}]
         for p in it.get("points") or []:
-            g.append({"runs": [("－", pt, False, GRAY)] + emph_runs(p, pt), "pt": pt,
+            g.append({"runs": [("－", pt, False, GRAY)] + emph_runs(p, pt, bool(it.get("em"))), "pt": pt,
                       "hang": hang * 2, "after": pt * 0.15})
         groups.append(g)
     return groups
