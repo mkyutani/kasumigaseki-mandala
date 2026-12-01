@@ -10,9 +10,12 @@
 箱の高さは段落ごとの行数で決める。行数はまず BIZ UDPゴシックの字幅表（assets/bizudp_widths.json。
 TTF から make_widths.py で作成したもの。描画にフォントは必要ない）で見積もり、PowerPoint（WSL から COM。
 powerpoint.py）が使えれば、段落を 1 つずつ格納した測定用の PPTX を measure_lines.ps1 で開き
-実際に折り返した行数を計数し、その行数で再配置する。計測した行数は <out>.build/measured.json に保存し、
+実際に折り返した行数を計数し、その行数で再配置する。計測した行数は <base>.build/measured.json に保存し、
 次回描画するときは、記録にない段落（言い回しを変更したもの・幅が変化したもの）だけを計測する。行間・段落後の間隔は PowerPoint と同じく
 整数 pt に丸めて使う（half()）。
+
+<base> は YAML のパスから拡張子を除いたもの。切り出した図（<base>.figures/）と計測した行数は、PPTX をどこに
+出力しても YAML の隣のものを使う（ほかのスクリプトと同じく、YAML の名前から決める）。
 
 はみ出し・余白は標準出力に簡潔に出力する（何も無ければ「収まりました」の 1 行）。対処の順序も「→」の行で出力する。
 はみ出したら文字を縮小せず、項目も削除せず、YAML の言い回しを簡潔にして再描画する。
@@ -243,7 +246,7 @@ def tail(paras) -> float:
 
 
 def load_measured(work: Path):
-    """前回計測した行数（<out>.build/measured.json）を MEASURED に読み込む。形式が異なれば読み込まない。"""
+    """前回計測した行数（<base>.build/measured.json）を MEASURED に読み込む。形式が異なれば読み込まない。"""
     try:
         t = json.loads((work / "measured.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -368,7 +371,8 @@ def section_heading(i, sec, pt, cont=False):
 
 # ---------- 全体 ----------
 
-def render(spec: dict, out: Path):
+def render(spec: dict, out: Path, base: Path):
+    """spec を描画して out に保存し、報告の行の列を返す。図は <base>.figures/ から読む。"""
     QUERIES.clear()
     USED.clear()
     W_mm, H_mm = PAGE_MM
@@ -425,8 +429,7 @@ def render(spec: dict, out: Path):
             fb.text_frame.margin_top = fb.text_frame.margin_bottom = Pt(0)
             write_paras(fb, fp, align=PP_ALIGN.RIGHT)
             bottom -= fh + GAP * 0.5
-        picture.draw(slide, spec, margin, y, inner_w, bottom, pt, report,
-                     out.parent / f"{out.stem}.figures")
+        picture.draw(slide, spec, margin, y, inner_w, bottom, pt, report, Path(f"{base}.figures"))
         prs.save(out)
         return report
 
@@ -592,10 +595,11 @@ def main():
     a = ap.parse_args()
     spec = yaml.safe_load(Path(a.spec).read_text(encoding="utf-8")) or {}
     out = Path(a.out)
-    build_dir = out.parent / f"{out.stem}.build"      # 測定用の PPTX と計測した行数を保存する（途中のものの置き場所）
+    base = Path(a.spec).with_suffix("")               # 図・計測した行数の置き場所は YAML の名前から決める
+    build_dir = Path(f"{base}.build")                 # 測定用の PPTX と計測した行数を保存する（途中のものの置き場所）
     if not a.no_measure:
         load_measured(build_dir)
-    report = render(spec, out)
+    report = render(spec, out, base)
     if a.no_measure or not QUERIES:
         pass                                          # 見積もりだけ、またはすべての段落の行数が記録済み
     elif not PP.available():
@@ -607,7 +611,7 @@ def main():
         for _ in range(3):
             if not measure(build_dir):
                 break
-            report = render(spec, out)
+            report = render(spec, out, base)
             if not QUERIES:
                 break
         save_measured(build_dir)
