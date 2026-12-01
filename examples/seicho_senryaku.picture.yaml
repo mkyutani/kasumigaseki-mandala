@@ -1,8 +1,8 @@
-# picture の完成例（日本成長戦略・官民投資ロードマップ・地域未来戦略・骨太2026。公開資料から作成）。描画結果は seicho_senryaku.picture.pptx（PDF は同名の .pdf）。
-# 楕円の吹き出し（callout: oval）の版は seicho_senryaku.oval.picture.yaml（違いは callout の 1 行だけ）。段組みの版は seicho_senryaku.columns.yaml。
+# picture の完成例（日本成長戦略・官民投資ロードマップ・地域未来戦略・骨太2026。公開資料から作成）。描画結果は images/seicho_senryaku.picture.png。
+# 楕円の吹き出し（callout: oval）の版は seicho_senryaku.oval.picture.yaml（違いは callout の 1 行だけ）。書体・強調・配置を変えた版は seicho_senryaku.pop.picture.yaml。段組みの版は seicho_senryaku.columns.yaml。
 # 密度・言い回し・図の入れ方の参考にする。分量の目安を一部超える箇所があるが、描画で収まることを確認済み。
 # 材料は公開資料（資料1〜7 は https://www.cas.go.jp/jp/seisaku/nipponseichosenryaku/kaigi/dai7/ の shiryouN.pdf、地域未来戦略と政策パッケージは https://www.cas.go.jp/jp/seisaku/chiikimirai/pdf/ の 20260721_honbun.pdf・20260624_honbun.pdf）。パスは work/資料/ の下に置いた場合の例。
-# 図（figures）は資料3 から figures.py crop で切り出す。公開している PPTX・PDF・画像は、元資料の写真の権利に配慮して、図を同じ大きさの枠に置き換えて描画したもの。
+# 図（figures）は資料3 から figures.py crop で切り出す。公開している画像は、元資料の写真の権利に配慮して、図を同じ大きさの枠に置き換えて描画したもの。
 layout: picture
 title: 日本成長戦略・官民投資ロードマップ・地域未来戦略・骨太2026
 subtitle: 2026年7月21日 合同会議
@@ -19,7 +19,7 @@ font_pt: 6
 sources: inline
 figure_size: 0.85
 callout: frame
-footer: "出典: 内閣官房 日本成長戦略会議（第7回）・経済財政諮問会議 合同会議 資料1・3・4・5・7（https://www.cas.go.jp/jp/seisaku/nipponseichosenryaku/kaigi/dai7/gijishidai.html）、地域未来戦略・同政策パッケージ（https://www.cas.go.jp/jp/seisaku/chiikimirai/）を Miki Yutani が加工して作成。図は枠のみ"
+footer: "出典: 内閣官房 日本成長戦略会議（第7回）・経済財政諮問会議 合同会議 資料1・3・4・5・7（https://www.cas.go.jp/jp/seisaku/nipponseichosenryaku/kaigi/dai7/gijishidai.html）、地域未来戦略・同政策パッケージ（https://www.cas.go.jp/jp/seisaku/chiikimirai/）をもとに Miki Yutani が作成。図は枠のみ"
 
 formula:
   type: product

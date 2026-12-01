@@ -1,4 +1,4 @@
-# 上の帯（formula）と下の帯（band）の型の例（picture）。この例をそのまま描画した見本が bands.pdf。
+# 上の帯（formula）と下の帯（band）の型の例（picture）。この例をそのまま描画した見本が images/bands.formula.png（上の帯）・images/bands.band.png（下の帯）。
 # 材料に合う型を formula_types・band_types から 1 つずつ選び、その値を <base>.yaml の formula:・band: に複写して書く。
 # 選び方: 材料の言葉で決める（「柱」→ product・pillars、「総額」→ sum、「好循環」→ cycle、「転換」→ shift、「両立」→ balance、
 #   「KPI・目標値」→ targets・kpi、「工程表」→ roadmap、「概算要求」→ budget）。材料に無い骨格は作らない。決め手が無ければ product＋schedule

@@ -38,7 +38,7 @@ metadata:
 
 `<base>` ＝ `<work>/<name>.<型>`（例 `work/keikaku.picture`）。スクリプトは YAML の名前から残りの名前を決める。
 
-- `<base>.yaml`：正本。`<skill_dir>/examples/picture.yaml`・`columns.yaml` を複写して書く（注記に分量の目安）。完成例は picture が `examples/seicho_senryaku.picture.yaml`（楕円の吹き出しの版は `seicho_senryaku.oval.picture.yaml`）、columns が `seicho_senryaku.columns.yaml`（描画結果はそれぞれ同名の PPTX・PDF）
+- `<base>.yaml`：正本。`<skill_dir>/examples/picture.yaml`・`columns.yaml` を複写して書く（注記に分量の目安）。完成例は picture が `examples/seicho_senryaku.picture.yaml`（楕円の吹き出しの版は `seicho_senryaku.oval.picture.yaml`、書体・強調・配置を変えた版は `seicho_senryaku.pop.picture.yaml`）、columns が `seicho_senryaku.columns.yaml`（描画結果はそれぞれ `<skill_dir>/images/` の同名の PNG）
 - `<base>.pptx`・`<base>.pdf`：成果物。PPTX は YAML から生成するので直接修正しない
 - `<base>.figures/`：切り出した図（picture）
 - `<base>.build/`：途中のもの。材料の写し（`sources/`）を含むので、社外秘の資料を使ったときは `<work>` ごと他者に渡さない（渡すのは PPTX・PDF）

@@ -18,23 +18,29 @@ Claude が使う手順書は [SKILL.md](SKILL.md)。
 - **内容は資料どおり**：資料に書かれていることだけを載せ、各項目に出典を付ける。数字は資料と照合してから描画する
 - **PowerPoint と PDF で受け取れる**：PowerPoint は図形とテキストで組んであるので、開いてそのまま使える
 - **修正は言葉で頼める**：「この項目を足して」「段組みでも作って」などと依頼すると、作り直す
-- **見た目を選べる**：picture の吹き出しは、白地に色の枠か、枠なしの淡い楕円。上の帯（掛け算・積み上げ・好循環など）と下の帯（今後の予定・工程表・予算など）は 10 種類ずつの型から、資料に合うものを選ぶ（[見本](examples/bands.pdf)）
+- **見た目を選べる**：picture の吹き出しは、白地に色の枠か、枠なしの淡い楕円。上の帯（掛け算・積み上げ・好循環など）と下の帯（今後の予定・工程表・予算など）は 10 種類ずつの型から、資料に合うものを選ぶ（見本：[上の帯](images/bands.formula.png)・[下の帯](images/bands.band.png)）
 
 ## 完成例
 
-日本成長戦略会議（第7回）・経済財政諮問会議の合同会議（2026年7月21日）の資料など、公開資料から作成したもの。YAML・PPTX・PDF は [examples/](examples/) にある。picture の図は、元資料の写真の権利に配慮して、同じ大きさの枠に置き換えてある（手元で作ると、資料から切り出した写真が入る）。
+日本成長戦略会議（第7回）・経済財政諮問会議の合同会議（2026年7月21日）の資料など、公開資料から作成したもの。YAML は [examples/](examples/)、描画結果の画像は [images/](images/) にある。picture の図は、元資料の写真の権利に配慮して、同じ大きさの枠に置き換えてある（手元で作ると、資料から切り出した写真が入る）。
 
-**picture（枠の吹き出し）**：[PDF](examples/seicho_senryaku.picture.pdf)・[YAML](examples/seicho_senryaku.picture.yaml)
+**picture（枠の吹き出し）**：[YAML](examples/seicho_senryaku.picture.yaml)
 
-[![picture の完成例（枠の吹き出し）](images/seicho_senryaku.picture.png)](examples/seicho_senryaku.picture.pdf)
+[![picture の完成例（枠の吹き出し）](images/seicho_senryaku.picture.png)](images/seicho_senryaku.picture.png)
 
-**picture（楕円の吹き出し）**：[PDF](examples/seicho_senryaku.oval.picture.pdf)・[YAML](examples/seicho_senryaku.oval.picture.yaml)
+**picture（楕円の吹き出し）**：[YAML](examples/seicho_senryaku.oval.picture.yaml)
 
-[![picture の完成例（楕円の吹き出し）](images/seicho_senryaku.oval.picture.png)](examples/seicho_senryaku.oval.picture.pdf)
+[![picture の完成例（楕円の吹き出し）](images/seicho_senryaku.oval.picture.png)](images/seicho_senryaku.oval.picture.png)
 
-**columns**：[PDF](examples/seicho_senryaku.columns.pdf)・[YAML](examples/seicho_senryaku.columns.yaml)
+**picture（書体・強調・配置を変えた例）**：[YAML](examples/seicho_senryaku.pop.picture.yaml)
 
-[![columns の完成例](images/seicho_senryaku.columns.png)](examples/seicho_senryaku.columns.pdf)
+枠の吹き出しの例と同じ内容で、書体を HGP創英角ﾎﾟｯﾌﾟ体にし（`font`）、要の 4 項目を強調し（`em: true`。太い枠と下線）、骨太の方針のハブを上・ロードマップのハブを下に置き（`arrange`）、3 項目を外側に寄せた（`pos: outer`）。HGP創英角ﾎﾟｯﾌﾟ体は Microsoft Office に付属する書体で、手元で描画するには、[必要なもの](#必要なもの)のとおり字幅表を作る。
+
+[![picture の完成例（書体・強調・配置を変えた例）](images/seicho_senryaku.pop.picture.png)](images/seicho_senryaku.pop.picture.png)
+
+**columns**：[YAML](examples/seicho_senryaku.columns.yaml)
+
+[![columns の完成例](images/seicho_senryaku.columns.png)](images/seicho_senryaku.columns.png)
 
 ## 必要なもの
 
@@ -144,8 +150,8 @@ README.md        この文書
 LICENSE          ライセンス（MIT）
 scripts/         スクリプト（scripts/run 経由で実行する）
 assets/          BIZ UDPゴシックの字幅表（bizudp_widths.json。ほかの書体の表は ~/.cache に作る）
-examples/        YAML の書き方の例（picture.yaml・columns.yaml）、上下の帯の型の見本（bands.yaml・bands.pdf）、完成例
-images/          README の図とその原稿
+examples/        YAML の書き方の例（picture.yaml・columns.yaml）、上下の帯の型の見本（bands.yaml）、完成例の YAML
+images/          完成例と上下の帯の型の見本の画像、README の図とその原稿
 ```
 
 ## スクリプト
@@ -168,5 +174,5 @@ images/          README の図とその原稿
 
 [MIT License](LICENSE)。Copyright (c) 2026 Miki Yutani
 
-- 完成例（`examples/seicho_senryaku.*`・`images/seicho_senryaku.*`）は、内閣官房の公開資料（公共データ利用規約 第1.0版）をもとに作者が加工して作成した。元資料の写真は掲載せず、同じ大きさの枠に置き換えている
+- 完成例（`examples/seicho_senryaku.*`・`images/seicho_senryaku.*`）は、内閣官房の公開資料（公共データ利用規約 第1.0版）をもとに作成したもの。出典は各画像の下端に記載している。元資料の写真は掲載せず、同じ大きさの枠に置き換えている
 - 字幅表（`assets/bizudp_widths.json`）は、BIZ UDPゴシック（SIL Open Font License 1.1）の字幅から作成した

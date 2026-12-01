@@ -1,4 +1,4 @@
-# picture の完成例の楕円版（callout: oval）。内容は seicho_senryaku.picture.yaml と同じで、違いは callout の 1 行だけ（図は枠に置き換えて描画した）。描画結果は seicho_senryaku.oval.picture.pptx（PDF は同名の .pdf）。
+# picture の完成例の楕円版（callout: oval）。内容は seicho_senryaku.picture.yaml と同じで、違いは callout の 1 行だけ（図は枠に置き換えて描画した）。描画結果は images/seicho_senryaku.oval.picture.png。
 layout: picture
 title: 日本成長戦略・官民投資ロードマップ・地域未来戦略・骨太2026
 subtitle: 2026年7月21日 合同会議
@@ -15,7 +15,7 @@ font_pt: 6
 sources: inline
 figure_size: 0.85
 callout: oval
-footer: "出典: 内閣官房 日本成長戦略会議（第7回）・経済財政諮問会議 合同会議 資料1・3・4・5・7（https://www.cas.go.jp/jp/seisaku/nipponseichosenryaku/kaigi/dai7/gijishidai.html）、地域未来戦略・同政策パッケージ（https://www.cas.go.jp/jp/seisaku/chiikimirai/）を Miki Yutani が加工して作成。図は枠のみ"
+footer: "出典: 内閣官房 日本成長戦略会議（第7回）・経済財政諮問会議 合同会議 資料1・3・4・5・7（https://www.cas.go.jp/jp/seisaku/nipponseichosenryaku/kaigi/dai7/gijishidai.html）、地域未来戦略・同政策パッケージ（https://www.cas.go.jp/jp/seisaku/chiikimirai/）をもとに Miki Yutani が作成。図は枠のみ"
 
 formula:
   type: product
