@@ -3,14 +3,17 @@
 タイトル帯の下に、上から次の順に配置する（座標はすべてここで決める。LLM は決めない）。
   要旨のくくり         上の帯（formula。bands.py の 10 種類）と要旨の行（tagline。一文）の 2 段を、左端の縦長の
                        「要旨」の札でくくる（draw_summary()）
-  絵の面（canvas）     3×3 のマス。中央に中心（center）、周囲のマスにハブ（hubs。時計回りに左上から）
+  絵の面（canvas）     3×3 のマス。中央に中心（center）、周囲のマスにハブ（hubs。時計回りに左上から。arrange（方角 →
+                       ハブの name）で指定したハブはそのマスに置き、残りは空いたマスに時計回りで置く（hub_cells()））
     図                 マスの外寄りの角（上下の中央のマスは右端）
     札                 上下左右の中央のハブは中心の箱のすぐ外側。角のハブは、上下左右のハブの吹き出しを置いた
                        あとに、空いた所の範囲で中心の箱の角へ寄せる（その前はマスの中心側の角）
     吹き出し           ハブの領域（必要な面積に比例させた重み付きのボロノイ図）の中で、ほかのハブのマスに入れず、
                        札より中心側に置かず（中心 → 札 → 吹き出しの順に外へ広がる）、ほかのハブの札から
                        APART_X・APART_Y だけ離して置く。上下左右のハブは外枠の側から、角のハブは札の近くから詰める
-                       （外枠の側から詰めて収まらなかったハブは、やり直しのときに札の近くから詰める）。
+                       （外枠の側から詰めて収まらなかったハブは、やり直しのときに札の近くから詰める）。項目の
+                       pos: outer は外枠の側（角のハブはマスの外寄りの角）から、pos: inner は札の近くから詰め、
+                       ハブの中では outer → inner → 印なしの順に置く（外側の空きを先に確保する）。
                        領域に空きが無ければ、最も近い部品が自分のハブのものである位置に置く。
                        最も近い位置で、札からの引き出し線がほかのハブの部品を横切るか、箱がほかのハブの線を横切る
                        なら、その距離の CLEAR_FAR 倍までの横切らない位置に置く（横切るかは cut_frac() の面積の割合で
@@ -21,10 +24,11 @@
     サブタイトル       hubs[].sub（ハブの要点の一文）を、淡い色の箱で札に添える。吹き出しを置いたあとに、角のハブは中心と
                        札を結ぶ線の上の空き（札に近い所から）に置き（中心の近くの、角の札へ向かう斜めの空きを埋める。
                        線の上に置くのは、その線のハブのものだけ）、上下左右のハブと、線の上に空きの無い角のハブは、
-                       札に最も近い空きに置く（place_subs()）
+                       札に最も近い空きに置く（place_subs()）。線の上に置かないものは、札との間が SUB_FAR 以下で、
+                       ほかのハブの札より自分の札に近い所だけに置く（離れると、どのハブのものかわからない）
     追加の図           どのハブの figure からも参照しない figures[] を、吹き出しを置いたあとの隙間に入れる（place_extras()）
     色                 ハブの色は、テーマの色（タイトルから決める。accent で指定）から YAML の順にサイクル
-                       （render_mandala.CYCLE）を回す
+                       （render_mandala.CYCLE）を回す（arrange で既定と異なる配置にしたら、左上から時計回りの順）
     吹き出しの形       callout: frame（既定。白地に色の枠）| oval（枠なし・淡い色の楕円。配置は同じで、文字の箱の後ろに
                        楕円を敷く。楕円どうしは重なってよい。背景の淡い楕円は描画しない）。em: true の項目は、
                        文字をすべて太字にして見出しの行（日付・text）に下線を引き、frame では枠を EM_LINE に太く、
@@ -57,6 +61,10 @@ USE = {
     5: [(0, 0), (0, 2), (1, 2), (2, 1), (1, 0)], 6: [(0, 0), (0, 1), (0, 2), (2, 2), (2, 1), (2, 0)],
     7: [(0, 0), (0, 1), (0, 2), (1, 2), (2, 2), (2, 0), (1, 0)], 8: RING,
 }
+# arrange（ハブの位置）の方角と、そのマス
+COMPASS = {"nw": (0, 0), "n": (0, 1), "ne": (0, 2), "e": (1, 2), "se": (2, 2), "s": (2, 1), "sw": (2, 0), "w": (1, 0)}
+# ハブの中で吹き出しを置く順序（項目の pos）。外側の空きを先に確保し、次に札の近く、印の無い項目は最後
+POS_ORDER = {"outer": 0, "inner": 1, None: 2}
 # ほかのハブの札と吹き出しの間（横・縦）。近いと、その札の吹き出しに見えてしまう。札の上下に積み重なると
 # とくに紛らわしいので、縦は広めに空ける
 APART_X, APART_Y = 3 * M.MM, 6 * M.MM
@@ -69,7 +77,67 @@ CROSS_MIN = 0.03
 FIT_STEP = 0.5 * M.MM              # 中身に合わせて縮めた箱の幅を切り上げる単位
 CLEAR_FAR = 1.5                    # 引き出し線を横切らない位置を探す範囲（最も近い位置の距離の倍率）
 SUB_TINT = 0.82                    # サブタイトルの箱の塗り（ハブの色を白と混合する割合）
+# 線の上に置かないサブタイトルと札の間の上限。完成例のハブの並びを 12 通りに変えて描画した 48 枚で、札に添えて
+# 見えるものは 6.1mm 以下、ほかのハブのものに見える・札から離れて見えるものは 9.1mm 以上だった
+SUB_FAR = 7 * M.MM
 ALIGN_MAX, ALIGN_RATE = 3 * M.MM, 0.15   # 縦に積んだ箱の端をそろえるとき、広げる幅の上限（どちらか大きいほう）
+
+
+def symmetries(cells) -> list:
+    """マスの組 cells を、正方形の回転・裏返しで写した組（重複を除く。cells 自身が先頭）。各組の並びは cells の順。"""
+    out = []
+    for k in range(8):
+        cand = []
+        for r, c in cells:
+            for _ in range(k % 4):
+                r, c = c, 2 - r                  # 時計回りに 90°
+            cand.append((r, 2 - c) if k >= 4 else (r, c))
+        if all(set(cand) != set(o) for o in out):
+            out.append(cand)
+    return out
+
+
+def hub_cells(hubs, arrange, report) -> list:
+    """ハブごとのマス（行, 列）。arrange（方角 → ハブの name）で指定されたハブはそのマスに、ほかのハブは残りの
+    マスに、YAML の順に左上から時計回りで配置する。マスの組は、既定の組（USE）とその回転・裏返し、既定の組を
+    外周で 1 つずらした組とその回転・裏返しのうち、指定されたマスを最も多く含むもの（候補の順で先のもの）。
+    含まれないマスがあれば、組の中の指定されていないマスのうち、外周でそのマスに最も近いものと入れ替える。"""
+    n = len(hubs)
+    if not arrange:
+        return list(USE[n])
+    fixed = {}                                   # ハブの番号 → マス
+    if not isinstance(arrange, dict):
+        report.append("✗ arrange は「方角: ハブの name」の対応で書く（例 {nw: 〇〇の活用, e: 〇〇の基盤}）。"
+                      "指定せずに配置した")
+        arrange = {}
+    names = [str(h.get("name", "")).strip() for h in hubs]
+    where = {}                                   # ハブの番号 → 方角（報告用）
+    for d, name in arrange.items():
+        d, name = str(d).strip().lower(), str(name or "").strip()
+        if d not in COMPASS:
+            report.append(f"✗ arrange の「{d}」は方角ではありません（n・ne・e・se・s・sw・w・nw のどれか）")
+        elif name not in names:
+            report.append(f"✗ arrange の {d}:「{name}」というハブがありません（hubs の name をそのまま書く）")
+        elif names.index(name) in fixed:
+            report.append(f"✗ arrange で「{name}」が 2 か所にあります（{where[names.index(name)]} に配置した）")
+        else:
+            fixed[names.index(name)], where[names.index(name)] = COMPASS[d], d
+    if not fixed:
+        return list(USE[n])
+    want = set(fixed.values())
+    ring = lambda a, b: min(abs(RING.index(a) - RING.index(b)), 8 - abs(RING.index(a) - RING.index(b)))
+    cands = symmetries(USE[n]) + symmetries([RING[(RING.index(c) + 1) % 8] for c in USE[n]])
+    cells = list(max(cands, key=lambda c: len(want & set(c))))
+    for m in sorted(want - set(cells), key=RING.index):
+        spare = min((c for c in cells if c not in want), key=lambda c: ring(c, m))
+        cells[cells.index(spare)] = m
+    free = iter(sorted((c for c in cells if c not in want), key=RING.index))
+    return [fixed[i] if i in fixed else next(free) for i in range(n)]
+
+
+def rect_gap(a, b) -> float:
+    """矩形 a・b の間の最短距離（重なれば 0）。"""
+    return math.hypot(max(0.0, b[0] - a[0] - a[2], a[0] - b[0] - b[2]), max(0.0, b[1] - a[1] - a[3], a[1] - b[1] - b[3]))
 
 
 def overlap(a, b, gap=0.0, gap_y=None):
@@ -515,7 +583,8 @@ def sub_paras(text, pt, color):
 def place_subs(subs, placed, c_rect, canvas, max_w, report):
     """サブタイトル subs [(ハブ k, 段落, 線の上を探すか)] を、吹き出しを置いたあとの空きに置く（placed[k][5] に入れる）。
     角のハブは、中心と札 k を結ぶ線の上を、札に近い所から中心へ向けて探す（線の上に中心がある箱）。線の上に
-    無いとき・上下左右のハブ（線が短い）は、札に最も近い空きに置く。幅は max_w から行数を変えずに縮めたものと、
+    無いとき・上下左右のハブ（線が短い）は、札に最も近い空きに置く（札との間が SUB_FAR 以下で、ほかのハブの札より
+    札 k に近い所だけ。attached()）。幅は max_w から行数を変えずに縮めたものと、
     それより狭いもの。ほかの部品と重ならず、ほかのハブの札から APART だけ離れ、ほかのハブの線を横切らない所
     （線の上に置くのは、その線のハブのものだけ）。無ければ ✗ で報告する。吹き出しより後に置くので、吹き出しの
     置き場所は減らさない（先に置くと、配置できない吹き出しが増える）。"""
@@ -541,6 +610,12 @@ def place_subs(subs, placed, c_rect, canvas, max_w, report):
                 and not any(overlap(r, lb, APART_X, APART_Y) for lb in labels) \
                 and not any(cut_frac(a, b, r) >= CROSS_MIN for a, b in segs)
 
+        def attached(r):
+            """札 k に添えて見える位置か: 札との間が SUB_FAR 以下で、ほかのハブの札はそれより遠い（近いと、そのハブの
+            サブタイトルに見える）。線の上に置かないときに使う。"""
+            d = rect_gap(r, p[2])
+            return d <= SUB_FAR and all(rect_gap(r, lb) > d for lb in labels)
+
         spot = None
         for t in [i / 40 for i in range(38, 3, -1)] if on_line else []:   # 札の近く（t=0.95）から中心の近く（t=0.1）へ
             px, py = c_mid[0] + (lm[0] - c_mid[0]) * t, c_mid[1] + (lm[1] - c_mid[1]) * t
@@ -557,13 +632,16 @@ def place_subs(subs, placed, c_rect, canvas, max_w, report):
                     ys |= {o[1] + o[3] + M.GAP, o[1] - M.GAP - sh}
                 xs = [v for v in xs if x - 0.1 <= v <= x + w - sw + 0.1]
                 ys = [v for v in ys if y - 0.1 <= v <= y + h - sh + 0.1]
-                got = nearest_free(xs, ys, sw, sh, lm, obs, M.GAP, limit=None if spot is None else spot[0],
-                                   ok=lambda bx, by, sw=sw, sh=sh: ok((bx, by, sw, sh)))
+                # 札の中心からの距離の上限（札との間が SUB_FAR を超える位置は探さない）
+                far = SUB_FAR + math.hypot((p[2][2] + sw) / 2, (p[2][3] + sh) / 2) + 1e-6
+                got = nearest_free(xs, ys, sw, sh, lm, obs, M.GAP, limit=far if spot is None else min(far, spot[0]),
+                                   ok=lambda bx, by, sw=sw, sh=sh: ok((bx, by, sw, sh)) and attached((bx, by, sw, sh)))
                 if got is not None:
                     spot = got
             spot = spot[1] if spot else None
         if spot is None:
-            report.append(f"✗ ハブ「{p[0].get('name')}」の sub を置く隙間がありません（sub を短くする）")
+            report.append(f"✗ ハブ「{p[0].get('name')}」の sub を札の近くに置く隙間がありません（sub を短くする。"
+                          "解消しなければ、そのハブの points を簡潔にする）")
             continue
         p[5] = (spot, ps)
 
@@ -634,14 +712,20 @@ def draw_canvas(slide, spec, x, y, w, h, pt, report, fig_dir: Path):
     if len(hubs) > 8:
         report.append(f"✗ ハブが {len(hubs)} 個あります（8 個まで。統合してください）")
         hubs = hubs[:8]
-    hub_colors = M.cycle_colors(spec, hubs)          # テーマの色から YAML の順にサイクルを回す
+    cells = hub_cells(hubs, spec.get("arrange"), report)
+    # 色はテーマの色からサイクルを回す。arrange で既定と異なる配置にしたら、YAML の順ではなく左上から時計回りの
+    # 順に回す（隣り合うハブの色相が離れるように）
+    order = list(range(len(hubs))) if cells == list(USE[len(hubs)]) else \
+        sorted(range(len(hubs)), key=lambda i: RING.index(cells[i]))
+    hub_colors = [None] * len(hubs)
+    for i, color in zip(order, M.cycle_colors(spec, [hubs[i] for i in order])):
+        hub_colors[i] = color
     oval = spec.get("callout", "frame") == "oval"     # 吹き出しの形。frame（既定。白地に色の枠）| oval（枠なし・淡い色の楕円）
     fig_specs = {str(f.get("id")): f for f in spec.get("figures") or []}
     cap_pt = float(spec.get("caption_pt", 4))    # 図のキャプションの文字の大きさ
     g = M.GAP * 1.5
     cw, ch = (w - 2 * g) / 3, (h - 2 * g) / 3
     rect = lambda r, c: (x + c * (cw + g), y + r * (ch + g), cw, ch)
-    cells = USE[len(hubs)]
 
     # 中心
     cx0, cy0, _, _ = rect(1, 1)
@@ -752,6 +836,7 @@ def draw_canvas(slide, spec, x, y, w, h, pt, report, fig_dir: Path):
                 if all(abs(fw - s_[0]) > 0.01 for s_ in shapes):
                     shapes.append((fw, M.paras_height(ps, fw - 2 * M.PAD) + M.PAD * 1.2))
             q.append((ps, shapes))
+        q.sort(key=lambda e: POS_ORDER[M.item_pos(item_of[id(e[0])])])   # 項目の pos の順（同じなら YAML の順）
         queues.append(q)
     cells_of = [cell for _, _, _, _, cell in plan]
     anchors = [(cell[0] + cell[2] / 2, cell[1] + cell[3] / 2) for cell in cells_of]
@@ -779,7 +864,8 @@ def draw_canvas(slide, spec, x, y, w, h, pt, report, fig_dir: Path):
                 [(r, k) for k, p in enumerate(placed) for r, kind in fixed_parts(p) if kind != "札"]
         calls = [[] for _ in placed]
         miss = [0] * len(placed)
-        todo = [sorted(q, key=lambda e: -e[1][0][0] * e[1][0][1]) if big_first else list(q) for q in queues]
+        todo = [sorted(q, key=lambda e: (POS_ORDER[M.item_pos(item_of[id(e[0])])], -e[1][0][0] * e[1][0][1]))
+                if big_first else list(q) for q in queues]
 
         def foreign(i, bx, by, bw_, bh):
             """箱の中心が、ほかのハブのマス（隙間の半分まで含む）にあるか。"""
@@ -874,7 +960,11 @@ def draw_canvas(slide, spec, x, y, w, h, pt, report, fig_dir: Path):
             hr = labels[i]
             hub_mid = (hr[0] + hr[2] / 2, hr[1] + hr[3] / 2)
             dr, dc = dirs[i]
-            if not (dr and dc) and i not in inner:   # 上下左右のハブ: 外枠の側（マスの外側の辺）から詰める
+            pos = M.item_pos(item_of[id(ps)])
+            # 外枠の側（マスの外側の辺。角のハブはマスの外寄りの角）から詰める: pos: outer の項目と、上下左右の
+            # ハブの印の無い項目。札の近くから詰める: pos: inner の項目と、角のハブの印の無い項目（上下左右のハブでも、
+            # 外枠の側から詰めて収まらなかったら）
+            if pos == "outer" or (pos is None and not (dr and dc) and i not in inner):
                 cx_, cy_, cw_, ch_ = cells_of[i]
                 hub_mid = (hub_mid[0] if not dc else (cx_ if dc == 1 else cx_ + cw_),
                            hub_mid[1] if not dr else (cy_ if dr == 1 else cy_ + ch_))

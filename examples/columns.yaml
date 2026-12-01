@@ -29,6 +29,7 @@ sections:                    # 6〜9 個。heading 16 字まで（番号は描�
         src: [〇〇AB(5)(6)]
         from: [m1]
         em: true             # 強調（文字を太字に、見出しに下線）。強調するよう指示された項目に付ける
+        pos: inner           # 節の中の順序。inner → 印なし → outer の順に並べる（同じなら YAML の順）。位置を指示された項目に付ける
   - heading: 〇〇の基盤
     items:
       - {date: 8/29, text: 〇〇省 概算要求, points: ["〇〇関係 **1兆9,913億円**"], src: [概算要求], from: [m2]}

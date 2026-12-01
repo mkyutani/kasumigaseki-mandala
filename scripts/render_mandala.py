@@ -359,12 +359,23 @@ def cycle_colors(spec, groups) -> list:
 
 # ---------- 部品ごとの段落と高さ ----------
 
+POS = ("inner", "outer")
+COLUMN_ORDER = {"inner": 0, None: 1, "outer": 2}     # columns の節の中の項目の順序（pos）
+
+
+def item_pos(it):
+    """項目の pos（inner・outer。それ以外は None）。picture では配置の目安（outer は外枠の側、inner は札の近く）、
+    columns では節の中の順序（inner → 印なし → outer）。"""
+    return it.get("pos") if isinstance(it, dict) and it.get("pos") in POS else None
+
+
 def section_groups(sec, pt, color, sources):
-    """項目ごとの段落の束（下位の箇条書き points を含む）。列の切れ目は束の間にだけ設ける。"""
+    """項目ごとの段落の束（下位の箇条書き points を含む）。列の切れ目は束の間にだけ設ける。
+    項目は pos で inner → 印なし → outer の順に並べる（同じなら YAML の順）。"""
     groups = []
     bullet = "・"
     hang = _w(bullet, False) * pt
-    for it in sec.get("items", []):
+    for it in sorted(sec.get("items", []), key=lambda it: COLUMN_ORDER[item_pos(it)]):
         runs = [(bullet, pt, False, color)] + item_runs(it, pt, color, sources)
         g = [{"runs": runs, "pt": pt, "hang": hang, "after": pt * 0.25, "u": head_underline(it, 1, runs, sources)}]
         for p in it.get("points") or []:
@@ -408,6 +419,11 @@ def render(spec: dict, out: Path, base: Path):
             for i, it in enumerate(g.get("items") or [], 1) if "sub" in it]
     if subs:
         report.append(f"✗ 項目の sub は描画しません（{len(subs)} 個。{subs[0]} など）。下位の箇条書きは points に書く")
+    bad = [f"「{g.get('name') or g.get('heading', '')}」#{i}"
+           for g in (spec.get("hubs") or []) + (spec.get("sections") or [])
+           for i, it in enumerate(g.get("items") or [], 1) if "pos" in it and item_pos(it) is None]
+    if bad:
+        report.append(f"✗ 項目の pos は outer か inner です（{len(bad)} 個。{bad[0]} など。印の無い項目として描画した）")
 
     inner_w = W - 2 * margin
     y = margin
