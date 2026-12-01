@@ -15,6 +15,7 @@ footer: "出典: 各府省庁の公表資料をもとに作成。図は各資料
 figure_size: 1.0             # 図の大きさの倍率（既定 1.0。0.85〜1.5）
 callout: frame               # 吹き出し。frame（既定。白地に色の枠）| oval（枠なし・淡い色の楕円。配置・分量は frame と同じ）
 # accent: 2E75B6             # 色を指定されたときだけ書く（2E75B6 C55A11 00707A 5B2C83 38761D A61C3C 7F6000 のどれか）
+# font: メイリオ              # 書体を指定されたときだけ書く（既定 BIZ UDPゴシック。字幅表が要る: make_widths.py --face）
 
 formula:                     # 上の帯。資料全体の論理の骨格。型（type）は bands.yaml の 10 種類から選ぶ（ここは product）
   type: product              # 掛け算「項 × 項 ＝ 結果 ⇒ 目標」。項は資料が掲げる柱（材料に無ければ骨格を作らない）

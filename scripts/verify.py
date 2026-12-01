@@ -140,7 +140,7 @@ def sub_limit(cells: int) -> int:
 
 
 def chars(s) -> int:
-    """1 か所の字数。全角換算（** を除く。半角の英数字は BIZ UDPゴシックの字幅で約 0.5 字）。折り返しは字幅で決まるため。"""
+    """1 か所の字数。全角換算（** を除く。YAML の font の字幅表で数える。半角の英数字は約 0.5 字）。折り返しは字幅で決まるため。"""
     return round(sum(M._w(ch, False) for ch in str(s or "").replace("**", "")))
 
 
@@ -329,6 +329,7 @@ def main():
     a = ap.parse_args()
     sp = Path(a.spec)
     spec = yaml.safe_load(sp.read_text(encoding="utf-8")) or {}
+    M.set_face(spec)
     if not spec.get("materials"):
         sys.exit("spec に materials がありません（照合先が無い）")
     texts = {k: norm(p.read_text(encoding="utf-8")) for k, p in MAT.collect(spec, sp, quiet=True).items()}

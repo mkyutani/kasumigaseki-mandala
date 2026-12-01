@@ -11,6 +11,7 @@ font_pt: 6
 sources: inline              # 項目の出典を灰色で末尾に表示する | none
 columns: 4                   # 列の数
 # accent: 2E75B6             # 色を指定されたときだけ書く（2E75B6 C55A11 00707A 5B2C83 38761D A61C3C 7F6000 のどれか）
+# font: メイリオ              # 書体を指定されたときだけ書く（既定 BIZ UDPゴシック。字幅表が要る: make_widths.py --face）
 footer: "出典: 各府省庁の公表資料をもとに作成"
 
 lead: 全体の結論を 2〜4 文で書く（材料にある範囲で）。200 字まで

@@ -5,7 +5,7 @@ description: |
   型は 2 つ。picture（絵の曼荼羅: 要旨・中心の概念・周りのハブ・箇条書きの吹き出し・元資料から切り出した図）と
   columns（一覧: 全体の流れ・時系列の帯・節ごとの色付きの箱を新聞の段組みで流し込む）。--layout で選ぶ（既定 picture）。「段組みで」と依頼されたら columns。
   トリガー: "/kasumigaseki-mandala", "霞が関曼荼羅にして", "段組みで曼荼羅に", "曼荼羅を作って", "政策動向を 1 枚にまとめて", "ポンチ絵 1 枚に"
-compatibility: 必須は bash と Python 3.9 以上（python-pptx・Pillow・PyYAML。無ければ scripts/run --setup で用意する）。あれば使うもの：poppler・pandoc・markitdown・curl・PowerPoint（WSL から。powershell.exe と wslpath が必要）・LibreOffice・fontconfig（fc-match）。無いものは、そう報告して別の手段で補う。
+compatibility: 必須は bash と Python 3.9 以上（python-pptx・Pillow・PyYAML。無ければ scripts/run --setup で用意する）。あれば使うもの：poppler・pandoc・markitdown・curl・PowerPoint（WSL から。powershell.exe と wslpath が必要）・LibreOffice・fontconfig（fc-match・fc-list）。無いものは、そう報告して別の手段で補う。
 metadata:
   version: "1.7"
 ---
@@ -26,6 +26,7 @@ metadata:
 - `<材料>`：ファイル（.pdf .docx .pptx .xlsx .md .txt .html）・フォルダ・URL・会話の中で読んだもの（別のスキルの出力など）。テーマだけが示されたら、Claude が材料を検索して提示し、了承を得てから使う
 - `--layout`：省略したら `picture`。依頼の文言で判断できればそれに従う（「段組みで」「一覧で」→ `columns`、「絵で」→ `picture`）
 - picture の吹き出しは、既定が白地に色の枠（`callout: frame`）。「楕円で」「枠なしで」と依頼されたら `callout: oval`（枠なし・淡い色の楕円）
+- 書体は、既定が BIZ UDPゴシック。「メイリオで」など書体を指定されたら、YAML に `font:`（PowerPoint の書体名。`メイリオ`・`游ゴシック` など）を書く（その書体の字幅表が要る。作り方は「5 描画」）
 - ほかのスキルは参照しない。併用するときは、その場の指示に従って材料を取得する
 
 | 型 | 見た目 | 用途 |
@@ -104,6 +105,9 @@ Markdown の材料（まとめ・スライドの原稿・メモ）は、見出�
 
 `$R render_mandala.py <base>.yaml <base>.pptx` で描画する。`✗` が出たら、出力の指示に従って YAML を修正し、再描画する。
 
+- YAML の `font:` の書体の字幅表（折り返しの見積もりに使う）が無ければ、描画が停止して `make_widths.py` を案内する。`$R make_widths.py --face <書体名>` で作成する（`~/.cache/kasumigaseki-mandala/widths/` に出力する。字幅表は書体のライセンスによっては再配布できないので、リポジトリには置かない）
+- Linux 側にその書体が無いと `make_widths.py` が停止する。Windows の書体（メイリオ・游ゴシックなど）はそうなるので、書体のファイル（TTF・OTF・TTC）を Linux 側に用意するようユーザーに依頼し、`--file <パス>` を付けて実行する（Regular と Bold が別のファイルなら `--file` を 2 回）
+
 ### 6 確認
 
 `$R to_pdf.py <base>.pptx --png` で PDF と確認用の PNG を作成し、PNG を Read で確認する。確認するのは、文字のはみ出し・箱の重なり、図の切り出しの具合、線と文字の交差、どのハブのものか紛らわしい吹き出し（picture）、1 項目だけが次の列に移動した節（columns）。
@@ -113,7 +117,7 @@ Markdown の材料（まとめ・スライドの原稿・メモ）は、見出�
 
 ### 7 報告
 
-PPTX（と PDF）のパスを示し、簡潔に報告する：使用した材料、型、簡潔にした項目・照合で修正した数字（あれば）、挿入した図、残った懸念点。`--layout` の指定が無かったときは `columns` も必要かを確認する。PPTX は BIZ UDPゴシックで描画している（Windows 10 以降は標準搭載。無い環境では代替フォントで表示され、折り返し位置が変わる）。
+PPTX（と PDF）のパスを示し、簡潔に報告する：使用した材料、型、簡潔にした項目・照合で修正した数字（あれば）、挿入した図、残った懸念点。`--layout` の指定が無かったときは `columns` も必要かを確認する。PPTX は YAML の `font`（既定 BIZ UDPゴシック）で描画している（BIZ UDPゴシック・メイリオ・游ゴシックは Windows 10 以降に標準搭載。受け取った人の PC にその書体が無ければ代替フォントで表示され、折り返し位置が変わる）。
 
 ## 既存の YAML があるとき
 

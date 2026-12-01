@@ -2,7 +2,7 @@
 """PPTX を PDF に変換する（描画した曼荼羅の確認と、PowerPoint の材料から図を抽出するときに使う）。
 
 PowerPoint が使えれば（WSL から COM。powerpoint.py）PowerPoint で、無ければ LibreOffice（soffice）で出力する。
-LibreOffice は、BIZ UDPゴシックがインストールされていなければ代替フォントで描画するので、折り返しが PowerPoint と異なることがある。
+LibreOffice は、曼荼羅の書体（既定 BIZ UDPゴシック）がインストールされていなければ代替フォントで描画するので、折り返しが PowerPoint と異なることがある。
 どちらも無ければ停止する。
 
 --png を付けると、確認用に 1 ページ目を <stem>.build/review/page.png（250dpi）にも書き出す（pdftoppm）。
@@ -35,7 +35,7 @@ def main():
     out.parent.mkdir(parents=True, exist_ok=True)
 
     if not convert(src, out):
-        print(f"{out}（LibreOffice。BIZ UDPゴシックが無いと代替フォントで表示され、折り返しが PowerPoint と異なる。"
+        print(f"{out}（LibreOffice。曼荼羅の書体が無いと代替フォントで表示され、折り返しが PowerPoint と異なる。"
               "淡い色の領域も濃い灰色で表示される。文字のはみ出しは描画の報告（✗・?）で判断し、"
               "ここでは図・線・配置だけを確認する）")
     if a.png:

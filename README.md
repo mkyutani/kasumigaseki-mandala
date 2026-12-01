@@ -51,9 +51,18 @@ Claude が使う手順書は [SKILL.md](SKILL.md)。
 | curl | URL の資料を取得する |
 | PowerPoint（Windows）と、WSL の `powershell.exe`・`wslpath` | PDF を出力する、文字の折り返しを PowerPoint で確かめる。WSL から Windows の PowerPoint を操作するので、WSL で動かし、`powershell.exe` を呼べる（WSL の既定の設定で PATH にある）ことが必要。`wslpath` は WSL に付属している |
 | LibreOffice | PowerPoint が無いときに PDF を出力する |
-| fontconfig（`fc-match`） | 図の候補のページ一覧に番号を振る書体（BIZ UDPゴシック）を探す。字幅表を作り直すときにも使う |
+| fontconfig（`fc-match`・`fc-list`） | 図の候補のページ一覧に番号を振る書体（BIZ UDPゴシック）を探す。字幅表を作るときにも使う |
 
 PowerPoint は BIZ UDPゴシックで作る。Windows 10 以降は標準で入っている。無い環境では代替フォントで表示され、折り返し位置が変わる。
+
+ほかの書体を使うときは、YAML に `font: メイリオ` のように書体名（PowerPoint の書体名）を書き、その書体の字幅表を自分の環境で作る。字幅表は、折り返しの行数を見積もるのに使う。書体のライセンスによっては字幅表を再配布できないので、リポジトリには BIZ UDPゴシック（SIL Open Font License 1.1）の表だけを同梱している。
+
+```sh
+scripts/run make_widths.py --face メイリオ                                   # Linux 側に書体があるとき（fc-list で探す）
+scripts/run make_widths.py --face メイリオ --file meiryo.ttc --file meiryob.ttc   # 書体のファイルを指定するとき
+```
+
+`~/.cache/kasumigaseki-mandala/widths/<書体名>.json` に出力し、描画のときはここを最初に探す。Windows の書体（メイリオ・游ゴシックなど）は Linux 側に無いので、書体のファイルを Linux 側に複写して `--file` で指定する。
 
 ## インストール
 
@@ -96,6 +105,7 @@ Claude Code で、スラッシュコマンドか自然な言葉で依頼する�
 - 「この資料を霞が関曼荼羅にして」「ポンチ絵 1 枚にまとめて」→ picture
 - 「段組みで曼荼羅に」「一覧で」→ columns
 - 「楕円で」「枠なしで」→ picture の吹き出しを楕円にする
+- 「メイリオで」など書体を指定 → その書体で描画する（既定は BIZ UDPゴシック。初回はその書体の字幅表を作る。[必要なもの](#必要なもの)を参照）
 
 作成が終わると、PowerPoint・PDF の場所と、使った資料・挿入した図・残った懸念点を報告する。
 
@@ -121,7 +131,7 @@ Claude が書くのは YAML（正本）だけで、座標・折り返し・は�
 2. **YAML を書く**：Claude が材料のテキストを読み、[examples/](examples/) の書き方の例（`picture.yaml`・`columns.yaml`・`bands.yaml`）に沿って、項目を漏れなく `<base>.yaml` に書く。picture では項目をハブに再編し、上の帯と下の帯の型を選ぶ
 3. **図の切り出し**（picture）：`figures.py list` が図を抽出できる材料を挙げ、`figures.py fetch` が YAML の `figures[]` に書いたページを画像にする。Claude がその画像を見て `page`・`crop` を YAML に書き、`figures.py crop` が `<base>.figures/<id>.png` に切り出す
 4. **照合**：`verify.py` が、YAML の数字が材料のテキストにあるか（✗）と、字数・個数が分量の目安に収まるか（?）を確認する
-5. **描画**：`render_mandala.py` が YAML から PPTX を作る。箱の高さは、BIZ UDPゴシックの字幅表で行数を見積もり、PowerPoint が使えれば実際に折り返した行数を計測して決め直す。はみ出しは ✗ で出力する
+5. **描画**：`render_mandala.py` が YAML から PPTX を作る。箱の高さは、書体の字幅表で行数を見積もり、PowerPoint が使えれば実際に折り返した行数を計測して決め直す。はみ出しは ✗ で出力する
 6. **確認**：`to_pdf.py` が PDF と確認用の PNG を作り、Claude が PNG を見て、文字のはみ出し・箱の重なり・図の切り出しの具合・列の切れ目などを確認する
 
 ✗ や確認の指摘は YAML に反映し、4 から描画し直す。図の原稿は [images/flow.pik](images/flow.pik)（[pikslide](https://github.com/mkyutani/pikslide) で描画する）。
@@ -133,7 +143,7 @@ SKILL.md         Claude が使う手順書
 README.md        この文書
 LICENSE          ライセンス（MIT）
 scripts/         スクリプト（scripts/run 経由で実行する）
-assets/          BIZ UDPゴシックの字幅表（bizudp_widths.json）
+assets/          BIZ UDPゴシックの字幅表（bizudp_widths.json。ほかの書体の表は ~/.cache に作る）
 examples/        YAML の書き方の例（picture.yaml・columns.yaml）、上下の帯の型の見本（bands.yaml・bands.pdf）、完成例
 images/          README の図とその原稿
 ```
@@ -152,7 +162,7 @@ images/          README の図とその原稿
 | `parts.py` | picture.py・bands.py が共有する描画の部品 |
 | `powerpoint.py` | WSL から PowerPoint を COM で操作する（`measure_lines.ps1` で行数の計測、`export_pdf.ps1` で PDF の出力） |
 | `to_pdf.py` | PPTX を PDF と確認用の PNG にする（PowerPoint、無ければ LibreOffice） |
-| `make_widths.py` | 字幅表（`assets/bizudp_widths.json`）を BIZ UDPゴシックの TTF から作り直す（`fc-match` と、Linux 側に BIZ UDPゴシックが必要） |
+| `make_widths.py` | 書体の字幅表を TTF・OTF・TTC から作る（`~/.cache/kasumigaseki-mandala/widths/` に出力する。同梱の `assets/bizudp_widths.json` を作り直すときは `-o` で指定する） |
 
 ## ライセンス
 

@@ -7,8 +7,10 @@
            列の高さの上限を二分探索で引き下げて列の高さを統一し、各列の最後の箱は下端まで延長する）
          → 注記（notes）→ 出典の一文（footer）
 
-箱の高さは段落ごとの行数で決める。行数はまず BIZ UDPゴシックの字幅表（assets/bizudp_widths.json。
-TTF から make_widths.py で作成したもの。描画にフォントは必要ない）で見積もり、PowerPoint（WSL から COM。
+書体は YAML の font（既定 BIZ UDPゴシック。PowerPoint の書体名）。
+箱の高さは段落ごとの行数で決める。行数はまずその書体の字幅表（TTF から make_widths.py で作成したもの。
+~/.cache/kasumigaseki-mandala/widths/<書体名>.json。BIZ UDPゴシックは、無ければ同梱の assets/bizudp_widths.json。
+描画にフォントは必要ない）で見積もり、PowerPoint（WSL から COM。
 powerpoint.py）が使えれば、段落を 1 つずつ格納した測定用の PPTX を measure_lines.ps1 で開き
 実際に折り返した行数を計数し、その行数で再配置する。計測した行数は <base>.build/measured.json に保存し、
 次回描画するときは、記録にない段落（言い回しを変更したもの・幅が変化したもの）だけを計測する。行間・段落後の間隔は PowerPoint と同じく
@@ -26,6 +28,7 @@ Usage:
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -48,7 +51,8 @@ import powerpoint as PP  # noqa: E402
 # （picture.py と QUERIES・MEASURED を共有する）
 sys.modules.setdefault("render_mandala", sys.modules[__name__])
 
-FACE = "BIZ UDPゴシック"
+DEFAULT_FACE = "BIZ UDPゴシック"
+FACE = DEFAULT_FACE              # 描画する書体（set_face() が YAML の font で置き換える）
 MM = 72 / 25.4                     # 1mm を pt に
 PAGE_MM = (297, 210)               # 用紙（A4 横）の幅・高さ
 # 色のサイクル。ハブ（picture）・節（columns）・工程表の行に、YAML の順に当てはめる（隣り合う色の色相が離れる並び）。
@@ -63,24 +67,44 @@ SAFETY = 0.97                      # 見積もりの折り返し幅の安全率�
 
 # ---------- 文字幅と折り返し ----------
 
-WIDTHS = Path(__file__).resolve().parent.parent / "assets" / "bizudp_widths.json"
+# 同梱の字幅表（再配布できる書体だけ）
+BUNDLED = {DEFAULT_FACE: Path(__file__).resolve().parent.parent / "assets" / "bizudp_widths.json"}
 
 
-@lru_cache(maxsize=1)
-def _widths() -> dict:
-    """太字か → {字: 1pt あたりの幅}。表に無い字は全角（1.0）。"""
-    try:
-        t = json.loads(WIDTHS.read_text(encoding="utf-8"))
-    except OSError:
-        sys.exit(f"{WIDTHS} がありません（make_widths.py で作成する）")
-    u = t["units"]
-    return {bold: {chr(int(k, 16)): v / u for k, v in t[key].items()}
-            for bold, key in ((False, "regular"), (True, "bold"))}
+def widths_path(face: str) -> Path:
+    """この環境で作成した字幅表の置き場所（make_widths.py の出力先）。書体名の空白と / は _ に置換する。"""
+    name = "".join("_" if c.isspace() or c in "/\\" else c for c in face)
+    return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "kasumigaseki-mandala" / "widths" / f"{name}.json"
+
+
+def set_face(spec: dict):
+    """描画する書体を YAML の font に設定する（字幅表もその書体のものに切り替える）。"""
+    global FACE
+    face = str(spec.get("font") or DEFAULT_FACE).strip()
+    if face != FACE:
+        FACE = face
+        _w.cache_clear()
+
+
+@lru_cache(maxsize=None)
+def _widths(face: str) -> dict:
+    """書体の字幅表。太字か → {字: 1pt あたりの幅}。表に無い字は全角（1.0）。"""
+    paths = [widths_path(face)] + ([BUNDLED[face]] if face in BUNDLED else [])   # この環境で作成したものを優先する
+    for path in paths:
+        try:
+            t = json.loads(path.read_text(encoding="utf-8"))
+        except OSError:
+            continue
+        u = t["units"]
+        return {bold: {chr(int(k, 16)): v / u for k, v in t[key].items()}
+                for bold, key in ((False, "regular"), (True, "bold"))}
+    sys.exit(f"{face} の字幅表がありません。scripts/run make_widths.py --face '{face}' で作成する"
+             f"（{paths[0]} に出力する。Linux 側に書体が無ければ --file で TTF を指定する）")
 
 
 @lru_cache(maxsize=None)
 def _w(ch: str, bold: bool) -> float:
-    return _widths()[bold].get(ch, 1.0)   # 1pt あたりの幅
+    return _widths(FACE)[bold].get(ch, 1.0)   # 1pt あたりの幅
 
 
 NO_HEAD = set("、。，．・）」』〕】〉》％!?！？:：;；ーぁぃぅぇぉっゃゅょァィゥェォッャュョ")
@@ -399,6 +423,7 @@ def render(spec: dict, out: Path, base: Path):
     """spec を描画して out に保存し、報告の行の列を返す。図は <base>.figures/ から読む。"""
     QUERIES.clear()
     USED.clear()
+    set_face(spec)
     W_mm, H_mm = PAGE_MM
     W, H = W_mm * MM, H_mm * MM
     pt = float(spec.get("font_pt", 6))
@@ -623,6 +648,7 @@ def main():
     ap.add_argument("--no-measure", action="store_true", help="PowerPoint で行数を計測せず、見積もりだけで描画する")
     a = ap.parse_args()
     spec = yaml.safe_load(Path(a.spec).read_text(encoding="utf-8")) or {}
+    set_face(spec)                                    # 計測した行数の照合（load_measured）より前に
     out = Path(a.out)
     base = Path(a.spec).with_suffix("")               # 図・計測した行数の置き場所は YAML の名前から決める
     build_dir = Path(f"{base}.build")                 # 測定用の PPTX と計測した行数を保存する（途中のものの置き場所）
