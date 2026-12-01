@@ -81,6 +81,8 @@ def walk(spec):
         for i, it in enumerate(sec.get("items") or [], 1):
             yield from item(f"{sec.get('heading', '')} #{i}", it, sec.get("from"))
     for hub in spec.get("hubs") or []:
+        if hub.get("sub"):
+            yield f"{hub.get('name', '')} sub", str(hub["sub"]), hub.get("from")
         for i, it in enumerate(hub.get("items") or [], 1):
             yield from item(f"{hub.get('name', '')} #{i}", it, hub.get("from"))
     f = spec.get("formula") or {}
@@ -108,7 +110,7 @@ BUDGET = {
         "center.text": 12, "center.sub": 30,
         "formula.text": 12, "formula.roof": 30, "formula.value": 10,
         "tagline.text": 55,
-        "groups": (6, 8), "group.name": 16, "group.items": (4, 6),
+        "groups": (6, 8), "group.name": 16, "group.sub": 40, "group.items": (4, 6),
         "items": (35, 45), "chars": (2700, 3000),
         "date": 8, "text": 25, "points": (0, 3), "point": 25, "item": 110, "src": 8,
         "band.label": 10, "band.label.schedule": 7, "band.lanes": (2, 3), "band.periods": (3, 6),
@@ -148,7 +150,7 @@ def raw(s) -> int:
 
 
 LABEL = {   # 字数の上限の種類 → (1 件のときの名前, まとめて出力するときの名前)。無いものは場所の名前だけで出力する
-    "group.name": ("名前", "名前"), "text": ("text", "text"), "date": ("date", "date"),
+    "group.name": ("名前", "名前"), "group.sub": ("sub", "ハブの sub"), "text": ("text", "text"), "date": ("date", "date"),
     "point": ("", "points 1 つ"), "item": ("1 項目（date＋text＋points）", "1 項目（date＋text＋points）"),
     "src": ("src", "src"), "head": ("見出しの行（date＋text＋src）", "見出しの行（date＋text＋src）"),
     "timeline.line": ("", "timeline の 1 行"), "note": ("", "notes 1 件"),
@@ -186,6 +188,8 @@ def budget(spec) -> list[str]:
     for g in groups:
         name = g.get("name") or g.get("heading") or ""
         length(f"{gname}「{name}」", name, "group.name")
+        if layout == "picture":
+            length(f"{gname}「{name}」", g.get("sub"), "group.sub")
         items = g.get("items") or []
         count(f"{gname}「{name}」の項目", len(items), "group.items")
         for i, it in enumerate(items, 1):

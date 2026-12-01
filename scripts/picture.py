@@ -12,15 +12,27 @@
                        APART_X・APART_Y だけ離して置く。上下左右のハブは外枠の側から、角のハブは札の近くから詰める
                        （外枠の側から詰めて収まらなかったハブは、やり直しのときに札の近くから詰める）。
                        領域に空きが無ければ、最も近い部品が自分のハブのものである位置に置く。
-                       置いたあと、ハブごとのまとまり（札と吹き出し）を形を保ったまま外枠の側へ平行移動する（push_out()）
+                       最も近い位置で、札からの引き出し線がほかのハブの部品を横切るか、箱がほかのハブの線を横切る
+                       なら、その距離の CLEAR_FAR 倍までの横切らない位置に置く（横切るかは cut_frac() の面積の割合で
+                       判定する）。箱の幅は、幅の候補（widths）ごとに、行数を変えずに縮めた幅（fit_width()）。
+                       置いたあと、ハブごとのまとまり（札と吹き出し）を形を保ったまま、交差が増えない範囲で外枠の側へ
+                       平行移動し（push_out()）、frame では縦に積んだ同じハブの箱の端を、差が小さければそろえる
+                       （align_stacks()）
+    サブタイトル       hubs[].sub（ハブの要点の一文）を、淡い色の箱で札に添える。吹き出しを置いたあとに、角のハブは中心と
+                       札を結ぶ線の上の空き（札に近い所から）に置き（中心の近くの、角の札へ向かう斜めの空きを埋める。
+                       線の上に置くのは、その線のハブのものだけ）、上下左右のハブと、線の上に空きの無い角のハブは、
+                       札に最も近い空きに置く（place_subs()）
     追加の図           どのハブの figure からも参照しない figures[] を、吹き出しを置いたあとの隙間に入れる（place_extras()）
     色                 ハブの色は、テーマの色（タイトルから決める。accent で指定）から YAML の順にサイクル
                        （render_mandala.CYCLE）を回す
     吹き出しの形       callout: frame（既定。白地に色の枠）| oval（枠なし・淡い色の楕円。配置は同じで、文字の箱の後ろに
                        楕円を敷く。楕円どうしは重なってよい。背景の淡い楕円は描画しない）
-    描画の順           線（中心と札、札と吹き出し）・淡い色の領域 → 図 → 吹き出し → 札 → 中心
+    描画の順           線（中心と札、札と吹き出し）・淡い色の領域 → 図 → 吹き出し → サブタイトル → 札 → 中心
   下の帯（band）       今後と補足情報。bands.py の 10 種類（既定は schedule「これから」）
-配置できなかった吹き出しは除外して「✗」で報告する（文字は縮小しない）。
+配置できなかった吹き出し・サブタイトルは除外して「✗」で報告する（文字は縮小しない）。引き出し線がほかのハブの部品を
+横切るとき、図のファイルが無いときも「✗」で報告する。
+
+placed（ハブごとの部品）は [hub, 色, 札の矩形, 図の列, 吹き出しの列, サブタイトル（(矩形, 段落) か None）]。
 """
 
 import bisect
@@ -48,6 +60,13 @@ USE = {
 APART_X, APART_Y = 3 * M.MM, 6 * M.MM
 OVAL_K = math.sqrt(2)              # 楕円の大きさ（文字の箱の幅・高さの倍率。√2 で箱の四隅が楕円に接する）
 OVAL_TINT = 0.88                   # 楕円の塗り（ハブの色を白と混合する割合。淡くして文字を読みやすく）
+# 引き出し線がほかのハブの部品を「横切る」とみなす、小さいほうの面積の割合（cut_frac()）。完成例を 40 通りに
+# 並べ替えて描画した 13 本の交差で、目視で問題の無いものは 0.013 以下、紛らわしいものは 0.043 以上だった
+CROSS_MIN = 0.03
+FIT_STEP = 0.5 * M.MM              # 中身に合わせて縮めた箱の幅を切り上げる単位
+CLEAR_FAR = 1.5                    # 引き出し線を横切らない位置を探す範囲（最も近い位置の距離の倍率）
+SUB_TINT = 0.82                    # サブタイトルの箱の塗り（ハブの色を白と混合する割合）
+ALIGN_MAX, ALIGN_RATE = 3 * M.MM, 0.15   # 縦に積んだ箱の端をそろえるとき、広げる幅の上限（どちらか大きいほう）
 
 
 def overlap(a, b, gap=0.0, gap_y=None):
@@ -133,15 +152,182 @@ def has_alpha(path) -> bool:
         return im.mode in ("RGBA", "LA") or (im.mode == "P" and "transparency" in im.info)
 
 
-def place_extras(extras, fig_dir, placed, cells_of, c_rect, c_mid, canvas, cap_pt, report):
+def cut_frac(a, b, r, ellipse=False) -> float:
+    """線分 a→b が部品 r（矩形。ellipse なら r の OVAL_K 倍の楕円）を通るとき、その直線で r を 2 つに分けた
+    小さいほうの面積の割合（通らなければ 0）。角をかすめるだけなら小さく、突き抜けると大きい。割合なので、
+    横長の箱を上下に横切る線は箱の幅に対する位置で、左右に横切る線は高さに対する位置で決まる（左右に横切ると
+    箱の全幅にわたって線が隠れるので、上下の辺の近くを通っても大きくなる）。矩形の角の丸みは考えない
+    （丸みの外側は、吹き出しで箱の 0.7% 以下、札でも多くは 2% 以下なので、CROSS_MIN の判定は変わらない）。"""
+    if ellipse:
+        cx, cy = r[0] + r[2] / 2, r[1] + r[3] / 2
+        ra, rb = r[2] * OVAL_K / 2, r[3] * OVAL_K / 2
+        px, py = (a[0] - cx) / ra, (a[1] - cy) / rb             # 楕円を単位円に写す（面積の比は変わらない）
+        dx, dy = (b[0] - cx) / ra - px, (b[1] - cy) / rb - py
+        l2 = dx * dx + dy * dy
+        if l2 == 0:
+            return 0.0
+        t = max(0.0, min(1.0, -(px * dx + py * dy) / l2))
+        if math.hypot(px + dx * t, py + dy * t) >= 1:          # 線分が円の中を通らない
+            return 0.0
+        th = 2 * math.acos(min(abs(px * dy - py * dx) / math.sqrt(l2), 1.0))   # 弦に対する中心角
+        return (th - math.sin(th)) / (2 * math.pi)
+    if not seg_hits(a[0], a[1], b[0], b[1], *r):
+        return 0.0
+    nx, ny = b[1] - a[1], a[0] - b[0]
+    poly = clip(r, [(nx, ny, nx * a[0] + ny * a[1])])
+    f = area(poly) / (r[2] * r[3]) if poly else 0.0
+    return min(f, 1.0 - f)
+
+
+def fig_rect(f):
+    """図（キャプションを含む）の矩形。"""
+    return f[1][:2] + (f[1][2], f[1][3] + f[3][3])
+
+
+def fixed_parts(p):
+    """ハブ p の、吹き出し以外の部品 [(矩形, 名前)]（札・図・サブタイトル）。"""
+    return [(p[2], "札")] + [(fig_rect(f), "図") for f in p[3]] + ([(p[5][0], "サブタイトル")] if p[5] else [])
+
+
+def crossings(placed, c_rect, oval):
+    """引き出し線（中心と札、札と吹き出し）が、ほかのハブの部品（札・吹き出し・図）か中心の箱を CROSS_MIN 以上で
+    横切るものを、[(ハブ i, 吹き出しの段落（中心と札の線なら None）, 横切った部品のハブ j（中心の箱は -1）, 部品の名前)]
+    で返す（1 本の線につき 1 件）。線は部品の下に描画するので、横切ると線が途切れ、その部品につながって見える。"""
+    mid = lambda r: (r[0] + r[2] / 2, r[1] + r[3] / 2)
+    parts = [(c_rect, -1, "中心の箱", False)]
+    for j, p in enumerate(placed):
+        parts += [(r, j, kind, False) for r, kind in fixed_parts(p)]
+        parts += [(sp, j, "吹き出し", oval) for sp, _ in p[4]]
+    c_mid = mid(c_rect)
+    out = []
+    for i, p in enumerate(placed):
+        lm = mid(p[2])
+        for a, b, ps in [(c_mid, lm, None)] + [(lm, mid(sp), ps) for sp, ps in p[4]]:
+            for r, j, kind, ell in parts:
+                if j == i or (ps is None and j == -1):
+                    continue
+                if cut_frac(a, b, r, ell) >= CROSS_MIN:
+                    out.append((i, ps, j, kind))
+                    break
+    return out
+
+
+def cross_pairs(placed, c_rect, oval, i) -> int:
+    """ハブ i が関わる交差の数（i の線がほかのハブの部品か中心の箱を横切る組と、ほかのハブの線が i の部品を
+    横切る組）。push_out()・align_stacks() が、交差を増やさない範囲で部品を動かすのに使う。"""
+    mid = lambda r: (r[0] + r[2] / 2, r[1] + r[3] / 2)
+    c_mid = mid(c_rect)
+    parts, lines = [], []                  # (矩形, ハブ, 楕円か)・(始点, 終点, ハブ, 中心と札の線か)
+    for j, p in enumerate(placed):
+        lm = mid(p[2])
+        parts += [(r, j, False) for r, _ in fixed_parts(p)]
+        parts += [(sp, j, oval) for sp, _ in p[4]]
+        lines.append((c_mid, lm, j, True))
+        lines += [(lm, mid(sp), j, False) for sp, _ in p[4]]
+    n = sum(1 for a, b, j, center in lines             # 札と吹き出しの線が中心の箱を横切る
+            if j == i and not center and cut_frac(a, b, c_rect) >= CROSS_MIN)
+    for a, b, j, _ in lines:
+        for r, k, ell in parts:
+            if j != k and i in (j, k) and cut_frac(a, b, r, ell) >= CROSS_MIN:
+                n += 1
+    return n
+
+
+def fit_width(ps, ww) -> float:
+    """段落の束 ps を幅 ww の箱で折り返したときの行数を、どの段落でも変えずに縮められる最も狭い箱の幅
+    （FIT_STEP 単位で切り上げる。ww は超えない）。行数は字幅表の見積もり（安全率 SAFETY を含む）で判定し、
+    PowerPoint の計測値は使わない（計測値で決めると、計測のたびに幅が変わり、計測と再配置の繰り返しが
+    収束しない）。見積もりは PowerPoint より行数が多めに出る（完成例の 2,367 段落で、PowerPoint のほうが
+    多かった例は無い）ので、縮めた幅でも行数は増えない。計測できるときは、縮めた幅の行数を計測して高さを決める。"""
+    inner = ww - 2 * M.PAD
+    need = 0.0
+    for q in ps:
+        runs = [(t, pt, b) for t, pt, b, _ in q["runs"]]
+        hang = q.get("hang", 0.0)
+        n = M.wrap_lines(runs, inner - hang)
+        lo, hi = hang + 1.0, inner                 # 内側の幅 hi で n 行に収まる（wrap_lines() は幅 0 で停止しない）
+        if hi <= need:
+            continue
+        lo = max(lo, need)
+        if M.wrap_lines(runs, lo - hang) <= n:     # 既に決めた幅で収まる
+            continue
+        while hi - lo > 0.05:
+            m = (lo + hi) / 2
+            if M.wrap_lines(runs, m - hang) <= n:
+                hi = m
+            else:
+                lo = m
+        need = hi
+    return min(ww, math.ceil((need + 2 * M.PAD) / FIT_STEP) * FIT_STEP)
+
+
+def align_stacks(placed, c_rect, canvas):
+    """同じハブで縦に積んだ吹き出し（左右が箱の幅の半分以上重なり、上下の間が GAP×2 以内）の左右の端を、
+    積んだ列の中で最も外側の端にそろえる（幅を中身に合わせて縮めたので、わずかにずれた端が不ぞろいに見える）。
+    広げるのは ALIGN_MAX（または幅の ALIGN_RATE）までで、それより差が大きい箱は、形の違う箱として広げない
+    （広げると、右に空白の残る箱に戻る）。ほかの部品と重なるとき・交差が増えるときは、片側だけそろえるか、
+    そろえない。広げても折り返す幅が広がるだけで行数は増えないので、高さは変えない。frame のときだけ使う
+    （oval は枠が無く、楕円が大きくなるだけ）。"""
+    x, y, w, h = canvas
+    gap = M.GAP * 0.6
+    labels = [p[2] for p in placed]
+    for i, p in enumerate(placed):
+        boxes = [sp for sp, _ in p[4]]
+        root = list(range(len(boxes)))
+
+        def find(a):
+            while root[a] != a:
+                a = root[a]
+            return a
+
+        for a in range(len(boxes)):
+            for b in range(a + 1, len(boxes)):
+                A, B = boxes[a], boxes[b]
+                ov = min(A[0] + A[2], B[0] + B[2]) - max(A[0], B[0])
+                vgap = max(A[1], B[1]) - min(A[1] + A[3], B[1] + B[3])
+                if ov >= 0.5 * min(A[2], B[2]) and -0.1 <= vgap <= M.GAP * 2:
+                    root[find(a)] = find(b)
+        groups = {}
+        for a in range(len(boxes)):
+            groups.setdefault(find(a), []).append(a)
+        for g in groups.values():
+            if len(g) < 2:
+                continue
+            left = min(boxes[a][0] for a in g)
+            right = max(boxes[a][0] + boxes[a][2] for a in g)
+            for a in g:
+                bx, by, bw, bh = boxes[a]
+                others = [c_rect] + [r for q in placed for r, kind in fixed_parts(q) if kind != "札"] + \
+                         [sp for j, q in enumerate(placed) if j != i for sp, _ in q[4]] + \
+                         [o for k, o in enumerate(boxes) if k != a] + [labels[i]]
+                before = None
+                for x0, x1 in ((left, right), (bx, right), (left, bx + bw)):
+                    cand = (x0, by, x1 - x0, bh)
+                    if cand[2] <= bw + 0.01 or cand[2] - bw > max(ALIGN_MAX, bw * ALIGN_RATE) or \
+                            x0 < x - 0.1 or x1 > x + w + 0.1:
+                        continue
+                    if any(overlap(cand, o, gap) for o in others) or \
+                            any(overlap(cand, lb, APART_X, APART_Y) for j, lb in enumerate(labels) if j != i):
+                        continue
+                    if before is None:
+                        before = cross_pairs(placed, c_rect, False, i)
+                    p[4][a] = (cand, p[4][a][1])
+                    if cross_pairs(placed, c_rect, False, i) <= before:
+                        boxes[a] = cand
+                        break
+                    p[4][a] = ((bx, by, bw, bh), p[4][a][1])
+        p[4] = [(boxes[k], ps) for k, (_, ps) in enumerate(p[4])]
+
+
+def place_extras(extras, fig_dir, placed, cells_of, c_rect, canvas, cap_pt, report):
     """追加の図（どのハブの figure からも参照されていない figures[]）を、吹き出しを置いたあとの隙間に入れる。
     hub を書いた図はそのハブのマスの中に、書かなければ絵の面のどこかに入れる。入る大きさまで段階的に縮め、
     ほかの部品とも、中心と札・札と吹き出しを結ぶ線とも重ねない。[(path, 図の矩形, キャプション, その矩形)] を返す。"""
     from PIL import Image
     x, y, w, h = canvas
     mid = lambda r: (r[0] + r[2] / 2, r[1] + r[3] / 2)
-    obs = [c_rect] + [p[2] for p in placed] + [f[1][:2] + (f[1][2], f[1][3] + f[3][3]) for p in placed for f in p[3]] + \
-          [sp for p in placed for sp, _ in p[4]]
+    obs = [c_rect] + [r for p in placed for r, _ in fixed_parts(p)] + [sp for p in placed for sp, _ in p[4]]
+    c_mid = mid(c_rect)
     segs = [(c_mid, mid(p[2])) for p in placed] + [(mid(p[2]), mid(sp)) for p in placed for sp, _ in p[4]]
     names = [str(p[0].get("name", "")) for p in placed]
     cw, ch = cells_of[0][2], cells_of[0][3]
@@ -151,7 +337,7 @@ def place_extras(extras, fig_dir, placed, cells_of, c_rect, c_mid, canvas, cap_p
         fid = str(f.get("id"))
         path = fig_dir / f"{fid}.png"
         if not path.exists():
-            report.append(f"? 追加の図 {path.name} がありません（figures.py crop）")
+            report.append(f"✗ 追加の図 {path.name} がありません（figures.py crop で切り出す）")
             continue
         with Image.open(path) as im:
             iw, ih = im.size
@@ -270,15 +456,17 @@ def balance(anchors, rect, demand, hole, iters=60):
     return wts
 
 
-def push_out(i, placed, dirs, c_rect, canvas):
+def push_out(i, placed, dirs, c_rect, canvas, oval=False):
     """ハブ i のまとまり（札と吹き出し）を、形を保ったまま外枠の側へ平行移動する（中心の近くに固まらず、広がる）。
     左右の中央のハブは左右へ、上下の中央は上下へ、角は横・縦の順に。絵の面の端か、ほかの部品（中心・図・
-    ほかのハブの札と吹き出し）の手前まで動かす。札とほかのハブの吹き出しの間は、広めに空ける（配置と同じ）。"""
+    ほかのハブの札と吹き出し）の手前まで動かす。札とほかのハブの吹き出しの間は、広めに空ける（配置と同じ）。
+    動かすと引き出し線（中心と札、札と吹き出し）が交差するなら、交差が増えない距離まで縮める。"""
     x, y, w, h = canvas
     gap = M.GAP * 0.6
     dr, dc = dirs[i]
     # ほかの部品: (矩形, 札か)
-    others = [(c_rect, False)] + [(f[1][:2] + (f[1][2], f[1][3] + f[3][3]), False) for p in placed for f in p[3]] + \
+    others = [(c_rect, False)] + [(fig_rect(f), False) for p in placed for f in p[3]] + \
+             [(p[5][0], False) for j, p in enumerate(placed) if j != i and p[5]] + \
              [(r, k == 0) for j, p in enumerate(placed) if j != i for k, r in enumerate([p[2]] + [sp for sp, _ in p[4]])]
 
     def room(group, axis, sign):
@@ -297,16 +485,84 @@ def push_out(i, placed, dirs, c_rect, canvas):
                     r = min(r, o[a] - e[a] - e[a + 2] - g[a])
         return max(r, 0.0)
 
-    hub, color, hr, figs, calls = placed[i]
+    hr, calls, cap = placed[i][2], placed[i][4], placed[i][5]
     for axis, d in ((0, dc), (1, dr)):
         if not d:
             continue
-        group = [hr] + [sp for sp, _ in calls]
-        t = -d * room(group, axis, -d)             # 中心と反対の向き
-        mv = (lambda r: (r[0] + t, r[1], r[2], r[3])) if axis == 0 else (lambda r: (r[0], r[1] + t, r[2], r[3]))
-        hr = mv(hr)
-        calls = [(mv(sp), ps) for sp, ps in calls]
-    placed[i][2], placed[i][4] = hr, calls
+        group = [hr] + [sp for sp, _ in calls] + ([cap[0]] if cap else [])
+        full = -d * room(group, axis, -d)          # 中心と反対の向き
+        if abs(full) < 0.01:
+            continue
+        before = cross_pairs(placed, c_rect, oval, i)
+        for f in (1.0, 0.75, 0.5, 0.25, 0.0):      # 交差が増えない最も長い距離
+            t = full * f
+            mv = (lambda r: (r[0] + t, r[1], r[2], r[3])) if axis == 0 else (lambda r: (r[0], r[1] + t, r[2], r[3]))
+            placed[i][2], placed[i][4] = mv(hr), [(mv(sp), ps) for sp, ps in calls]
+            placed[i][5] = (mv(cap[0]), cap[1]) if cap else None
+            if f == 0.0 or cross_pairs(placed, c_rect, oval, i) <= before:
+                break
+        hr, calls, cap = placed[i][2], placed[i][4], placed[i][5]
+
+
+def sub_paras(text, pt, color):
+    """サブタイトルの段落（ハブの色の太字）。"""
+    return [{"runs": M.emph_runs(str(text), pt, True, color), "pt": pt}]
+
+
+def place_subs(subs, placed, c_rect, canvas, max_w, report):
+    """サブタイトル subs [(ハブ k, 段落, 線の上を探すか)] を、吹き出しを置いたあとの空きに置く（placed[k][5] に入れる）。
+    角のハブは、中心と札 k を結ぶ線の上を、札に近い所から中心へ向けて探す（線の上に中心がある箱）。線の上に
+    無いとき・上下左右のハブ（線が短い）は、札に最も近い空きに置く。幅は max_w から行数を変えずに縮めたものと、
+    それより狭いもの。ほかの部品と重ならず、ほかのハブの札から APART だけ離れ、ほかのハブの線を横切らない所
+    （線の上に置くのは、その線のハブのものだけ）。無ければ ✗ で報告する。吹き出しより後に置くので、吹き出しの
+    置き場所は減らさない（先に置くと、配置できない吹き出しが増える）。"""
+    x, y, w, h = canvas
+    mid = lambda r: (r[0] + r[2] / 2, r[1] + r[3] / 2)
+    c_mid = mid(c_rect)
+    for k, ps, on_line in subs:
+        p = placed[k]
+        lm = mid(p[2])
+        shapes = []
+        for ww in (max_w, max_w * 0.8, max_w * 0.65, max_w * 0.5):
+            sw = fit_width(ps, ww)
+            if all(abs(sw - s_[0]) > 0.01 for s_ in shapes):
+                shapes.append((sw, M.paras_height(ps, sw - 2 * M.PAD) + M.PAD * 1.2))
+        obs = [c_rect] + [r for q in placed for r, _ in fixed_parts(q)] + [sp for q in placed for sp, _ in q[4]]
+        labels = [q[2] for j, q in enumerate(placed) if j != k]
+        segs = [(c_mid, mid(q[2])) for j, q in enumerate(placed) if j != k] + \
+               [(mid(q[2]), mid(sp)) for j, q in enumerate(placed) if j != k for sp, _ in q[4]]
+
+        def ok(r):
+            return x - 0.1 <= r[0] and r[0] + r[2] <= x + w + 0.1 and y - 0.1 <= r[1] and r[1] + r[3] <= y + h + 0.1 \
+                and not any(overlap(r, o, M.GAP) for o in obs) \
+                and not any(overlap(r, lb, APART_X, APART_Y) for lb in labels) \
+                and not any(cut_frac(a, b, r) >= CROSS_MIN for a, b in segs)
+
+        spot = None
+        for t in [i / 40 for i in range(38, 3, -1)] if on_line else []:   # 札の近く（t=0.95）から中心の近く（t=0.1）へ
+            px, py = c_mid[0] + (lm[0] - c_mid[0]) * t, c_mid[1] + (lm[1] - c_mid[1]) * t
+            spot = next((r for r in ((px - sw / 2, py - sh / 2, sw, sh) for sw, sh in shapes) if ok(r)), None)
+            if spot:
+                break
+        if spot is None:                                       # 線の上に無ければ、札の近くの空き
+            step = 1.0 * M.MM
+            for sw, sh in shapes:
+                xs = {x + j * step for j in range(int((w - sw) / step) + 1)}
+                ys = {y + j * step for j in range(int((h - sh) / step) + 1)}
+                for o in obs:
+                    xs |= {o[0] + o[2] + M.GAP, o[0] - M.GAP - sw}
+                    ys |= {o[1] + o[3] + M.GAP, o[1] - M.GAP - sh}
+                xs = [v for v in xs if x - 0.1 <= v <= x + w - sw + 0.1]
+                ys = [v for v in ys if y - 0.1 <= v <= y + h - sh + 0.1]
+                got = nearest_free(xs, ys, sw, sh, lm, obs, M.GAP, limit=None if spot is None else spot[0],
+                                   ok=lambda bx, by, sw=sw, sh=sh: ok((bx, by, sw, sh)))
+                if got is not None:
+                    spot = got
+            spot = spot[1] if spot else None
+        if spot is None:
+            report.append(f"✗ ハブ「{p[0].get('name')}」の sub を置く隙間がありません（sub を短くする）")
+            continue
+        p[5] = (spot, ps)
 
 
 def callout_paras(it, pt, color, sources):
@@ -432,7 +688,8 @@ def draw_canvas(slide, spec, x, y, w, h, pt, report, fig_dir: Path):
         for fid in ids:
             path = fig_dir / f"{fid}.png"
             if not path.exists():
-                report.append(f"? ハブ「{hub.get('name')}」の図 {path.name} がありません（figures.py crop）")
+                report.append(f"✗ ハブ「{hub.get('name')}」の図 {path.name} がありません（figures.py crop で切り出す。"
+                              "図の無い配置で描画した）")
                 continue
             from PIL import Image
             iw, ih = Image.open(path).size
@@ -464,7 +721,7 @@ def draw_canvas(slide, spec, x, y, w, h, pt, report, fig_dir: Path):
         elif dr == 0 and dc:                       # 左右の中央: 中心の箱のすぐ左・右
             hub_rect = (c_rect[0] - lg - hw if dc == 1 else c_rect[0] + c_rect[2] + lg, c_mid[1] - hh / 2, hw, hh)
         obstacles.append(hub_rect)
-        placed.append([hub, color, hub_rect, figs, []])
+        placed.append([hub, color, hub_rect, figs, [], None])   # サブタイトルは吹き出しを置いたあと（place_subs()）
         dirs.append((dr, dc))
 
 
@@ -475,13 +732,20 @@ def draw_canvas(slide, spec, x, y, w, h, pt, report, fig_dir: Path):
     widths = [bw, bw * 1.35, bw * 0.75, bw * 1.7, bw * 0.6, bw * 1.15, bw * 1.5, bw * 2.0]   # 箱の幅
     step_x, step_y = 1.5 * M.MM, 1.0 * M.MM
     queues = []
+    item_of = {}                                     # id(段落の束) → 項目（報告で項目を示す）
     for p in placed:
         hub, color = p[0], p[1]
         q = []
         for it in hub.get("items") or []:
             ps = callout_paras(it, pt, color, spec.get("sources", "inline"))
-            # 幅の異なる形を用意し、配置できるもののうちハブに最も近いものを選ぶ（すき間を埋めやすい）
-            shapes = [(ww, M.paras_height(ps, ww - 2 * M.PAD) + M.PAD * 1.2) for ww in widths]
+            item_of[id(ps)] = it
+            # 幅の異なる形を用意し、配置できるもののうちハブに最も近いものを選ぶ（すき間を埋めやすい）。
+            # 各幅は、行数を変えずに中身に合わせて縮める（右に空白の残る箱を作らない）
+            shapes = []
+            for ww in widths:
+                fw = fit_width(ps, ww)
+                if all(abs(fw - s_[0]) > 0.01 for s_ in shapes):
+                    shapes.append((fw, M.paras_height(ps, fw - 2 * M.PAD) + M.PAD * 1.2))
             q.append((ps, shapes))
         queues.append(q)
     cells_of = [cell for _, _, _, _, cell in plan]
@@ -507,7 +771,7 @@ def draw_canvas(slide, spec, x, y, w, h, pt, report, fig_dir: Path):
         obs = list(fixed)
         labels = [p[2] for p in placed]
         owned = [(p[2], k) for k, p in enumerate(placed)] + \
-                [((f[1][0], f[1][1], f[1][2], f[1][3] + f[3][3]), k) for k, p in enumerate(placed) for f in p[3]]
+                [(r, k) for k, p in enumerate(placed) for r, kind in fixed_parts(p) if kind != "札"]
         calls = [[] for _ in placed]
         miss = [0] * len(placed)
         todo = [sorted(q, key=lambda e: -e[1][0][0] * e[1][0][1]) if big_first else list(q) for q in queues]
@@ -546,24 +810,59 @@ def draw_canvas(slide, spec, x, y, w, h, pt, report, fig_dir: Path):
                     who.add(k)
             return i in who
 
+        def foreign_of(i):
+            """ハブ i から見た、ほかのハブの部品 [(矩形, 楕円か)]（中心の箱を含む）と線 [(始点, 終点)]（中心と札、
+            札と吹き出し）。clear() が使う。"""
+            mid = lambda r: (r[0] + r[2] / 2, r[1] + r[3] / 2)
+            parts, segs = [(c_rect, False)], []
+            for k, p in enumerate(placed):
+                if k == i:
+                    continue
+                ak = mid(labels[k])
+                parts.append((labels[k], False))
+                parts += [(r, False) for r, kind in fixed_parts(p) if kind != "札"]
+                parts += [(sp, oval) for sp, _ in calls[k]]
+                segs.append((c_mid, ak))
+                segs += [(ak, mid(sp)) for sp, _ in calls[k]]
+            return parts, segs
+
+        def clear(i, bx, by, bw_, bh, foreign):
+            """引き出し線を横切らない位置か: 自分の札からの線がほかのハブの部品（中心の箱を含む）を横切らず、
+            箱がほかのハブの線を横切らない（cut_frac() が CROSS_MIN 未満）。foreign は foreign_of(i)。"""
+            lb = labels[i]
+            a = (lb[0] + lb[2] / 2, lb[1] + lb[3] / 2)
+            m = (bx + bw_ / 2, by + bh / 2)
+            box = (bx, by, bw_, bh)
+            parts, segs = foreign
+            return not (any(cut_frac(a, m, r, ell) >= CROSS_MIN for r, ell in parts)
+                        or any(cut_frac(s0, s1, box, oval) >= CROSS_MIN for s0, s1 in segs))
+
         def corner_label(k):
             """角のハブ k の札を、中心の箱の角に向けて、空いている所まで斜めに寄せる（ほかの部品と重ならず、
-            ほかのハブの吹き出しから APART だけ離れる所）。"""
+            ほかのハブの吹き出しから APART だけ離れる所）。中心と札を結ぶ線がほかのハブの部品を横切らない所を
+            優先し、無ければ横切る所にも寄せる（寄せないと、札が中心から離れたままになる）。"""
             dr, dc = dirs[k]
             hx0, hy0, hw, hh = labels[k]
             near = (c_rect[0] - lg - hw if dc == 1 else c_rect[0] + c_rect[2] + lg,
                     c_rect[1] - lg - hh if dr == 1 else c_rect[1] + c_rect[3] + lg)
             others = [o for o in obs if o != labels[k]]
             foreign_calls = [sp for j, cs in enumerate(calls) if j != k for sp, _ in cs]
+            foreign_rects = [labels[j] for j in range(len(placed)) if j != k] + \
+                            [r for j, p in enumerate(placed) if j != k for r, kind in fixed_parts(p) if kind != "札"]
+            cands = []
             for j in range(11):                    # 中心の箱の角の近く（j=0）から元の位置（j=10）へ
                 t = j / 10
                 cand = (near[0] + (hx0 - near[0]) * t, near[1] + (hy0 - near[1]) * t, hw, hh)
                 if not any(overlap(cand, o, M.GAP) for o in others) and \
                         not any(overlap(cand, sp, APART_X, APART_Y) for sp in foreign_calls):
-                    obs[obs.index(labels[k])] = cand
-                    owned[k] = (cand, k)
-                    labels[k] = cand
-                    return
+                    cands.append(cand)
+            crosses = lambda c: any(cut_frac(c_mid, (c[0] + hw / 2, c[1] + hh / 2), r, ell) >= CROSS_MIN
+                                    for r, ell in [(sp, oval) for sp in foreign_calls] + [(r, False) for r in foreign_rects])
+            cand = next((c for c in cands if not crosses(c)), cands[0] if cands else None)
+            if cand is not None:
+                obs[obs.index(labels[k])] = cand
+                owned[k] = (cand, k)
+                labels[k] = cand
 
         def place_one(i):
             ps, shapes = todo[i].pop(0)
@@ -574,23 +873,37 @@ def draw_canvas(slide, spec, x, y, w, h, pt, report, fig_dir: Path):
                 cx_, cy_, cw_, ch_ = cells_of[i]
                 hub_mid = (hub_mid[0] if not dc else (cx_ if dc == 1 else cx_ + cw_),
                            hub_mid[1] if not dr else (cy_ if dr == 1 else cy_ + ch_))
-            spot = None
-            for rule, (x0, y0, x1, y1) in ((in_region, bounds[i]), (beside_own, (x, y, x + w, y + h))):
-                for bw_, bh in shapes:
-                    xs = {x + j * step_x for j in range(int((w - bw_) / step_x) + 1)} | {x + w - bw_}
-                    ys = {y + j * step_y for j in range(int((h - bh) / step_y) + 1)} | {y + h - bh}
-                    for o in obs:
-                        xs |= {o[0] + o[2] + M.GAP, o[0] - M.GAP - bw_}
-                        ys |= {o[1] + o[3] + M.GAP, o[1] - M.GAP - bh}
-                    xs = [bx for bx in xs if x - 0.1 <= bx and bx + bw_ <= x + w + 0.1 and x0 <= bx + bw_ / 2 <= x1]
-                    ys = [by for by in ys if y - 0.1 <= by and by + bh <= y + h + 0.1 and y0 <= by + bh / 2 <= y1]
-                    # ハブに最も近い空き領域（それまでの形より近いときだけ採用する）
-                    got = nearest_free(xs, ys, bw_, bh, hub_mid, obs, gap, spot[0] if spot is not None else None,
-                                       ok=lambda bx, by, bw_=bw_, bh=bh: rule(i, bx, by, bw_, bh))
-                    if got is not None:
-                        spot = got
-                if spot is not None:
-                    break
+            whole = (x, y, x + w, y + h)
+
+            def search(rule, limit=None):
+                """rule を満たす位置のうち、ハブに最も近いもの（全部の形の中で）。limit 以上の距離なら None。"""
+                spot = None
+                for test, (x0, y0, x1, y1) in ((in_region, bounds[i]), (beside_own, whole)):
+                    for bw_, bh in shapes:
+                        xs = {x + j * step_x for j in range(int((w - bw_) / step_x) + 1)} | {x + w - bw_}
+                        ys = {y + j * step_y for j in range(int((h - bh) / step_y) + 1)} | {y + h - bh}
+                        for o in obs:
+                            xs |= {o[0] + o[2] + M.GAP, o[0] - M.GAP - bw_}
+                            ys |= {o[1] + o[3] + M.GAP, o[1] - M.GAP - bh}
+                        xs = [bx for bx in xs if x - 0.1 <= bx and bx + bw_ <= x + w + 0.1 and x0 <= bx + bw_ / 2 <= x1]
+                        ys = [by for by in ys if y - 0.1 <= by and by + bh <= y + h + 0.1 and y0 <= by + bh / 2 <= y1]
+                        # ハブに最も近い空き領域（それまでの形より近いときだけ採用する）
+                        got = nearest_free(xs, ys, bw_, bh, hub_mid, obs, gap, spot[0] if spot is not None else limit,
+                                           ok=lambda bx, by, bw_=bw_, bh=bh: test(i, bx, by, bw_, bh) and rule(bx, by, bw_, bh))
+                        if got is not None:
+                            spot = got
+                    if spot is not None:
+                        return spot
+                return None
+
+            spot = search(lambda *a: True)
+            if spot is not None:
+                foreign = foreign_of(i)
+                if not clear(i, *spot[1], foreign):
+                    # 引き出し線を横切るなら、横切らない位置を、最も近い位置の距離の CLEAR_FAR 倍まで探す（それより
+                    # 遠くへは移さない。ハブから離れると、ほかのハブの吹き出しに見えてしまう）。無ければ横切る位置に
+                    # 置く（配置できない吹き出しを増やさない。残った交差は描画の後に報告する）
+                    spot = search(lambda *a: clear(i, *a, foreign), spot[0] * CLEAR_FAR + 1e-6) or spot
             if spot is None:
                 miss[i] += 1
                 return
@@ -618,7 +931,7 @@ def draw_canvas(slide, spec, x, y, w, h, pt, report, fig_dir: Path):
     demand = []
     for k, p in enumerate(placed):
         need = sum((sh[0][0] + gap) * (sh[0][1] + gap) for _, sh in queues[k])
-        need += (p[2][2] + gap) * (p[2][3] + gap) + sum((f[1][2] + gap) * (f[1][3] + f[3][3] + gap) for f in p[3])
+        need += sum((r[2] + gap) * (r[3] + gap) for r, _ in fixed_parts(p))
         demand.append(max(need, 1.0))
     best = None
     inner = set()                                # 外枠の側から詰めると収まらなかったハブ（札の近くから詰め直す）
@@ -638,17 +951,39 @@ def draw_canvas(slide, spec, x, y, w, h, pt, report, fig_dir: Path):
     for p, c, lb in zip(placed, calls, labels):
         p[2], p[4] = lb, c
     for i in range(len(placed)):
-        push_out(i, placed, dirs, c_rect, (x, y, w, h))
+        push_out(i, placed, dirs, c_rect, (x, y, w, h), oval)
+    if not oval:
+        align_stacks(placed, c_rect, (x, y, w, h))
+    # サブタイトル: 角のハブ（線の上）から、次に上下左右のハブ（札の近く）
+    subs = [(k, sub_paras(p[0]["sub"], pt, p[1]), all(dirs[k])) for k, p in enumerate(placed) if p[0].get("sub")]
+    place_subs(sorted(subs, key=lambda e: not e[2]), placed, c_rect, (x, y, w, h), cw * 0.62, report)
     # 追加の図（どのハブの figure からも参照されていない図）を、吹き出しを置いたあとの隙間に入れる
     used = {str(v) for hb in hubs for v in ([hb["figure"]] if isinstance(hb.get("figure"), str) else hb.get("figure") or [])}
     extras = place_extras([f for f in spec.get("figures") or [] if str(f.get("id")) not in used], fig_dir, placed,
-                          cells_of, c_rect, c_mid, (x, y, w, h), cap_pt, report)
-    obstacles = [c_rect] + [p[2] for p in placed] + \
-                [f[1][:2] + (f[1][2], f[1][3] + f[3][3]) for p in placed for f in p[3]] + \
-                [sp for p in placed for sp, _ in p[4]] + [e[1][:2] + (e[1][2], e[1][3] + e[3][3]) for e in extras]
+                          cells_of, c_rect, (x, y, w, h), cap_pt, report)
+    obstacles = [c_rect] + [r for p in placed for r, _ in fixed_parts(p)] + \
+                [sp for p in placed for sp, _ in p[4]] + [fig_rect(e) for e in extras]
     for p, m in zip(placed, missing):
         if m:
             report.append(f"✗ ハブ「{p[0].get('name')}」の吹き出しを {m} 個配置できません")
+    cross = crossings(placed, c_rect, oval)
+    for i, ps, j, kind in cross[:5]:
+        a = str(placed[i][0].get("name"))
+        b = str(placed[j][0].get("name")) if j >= 0 else ""
+        # 直し方は、横切られた部品で変わる（札はハブの名前の長さで幅が決まり、吹き出しは項目の順序で位置が変わる）
+        fix = {"札": f"「{b}」の name を短くして札を狭くする",
+               "吹き出し": f"「{b}」の items の順序を変える。解消しなければ、その項目を簡潔にする",
+               "図": "figure_size を下げて図を小さくする"}.get(kind, f"「{a}」の items の順序を変える")
+        if ps is None:
+            what = f"中心からハブ「{a}」の札への線"
+        else:
+            t = str(item_of.get(id(ps), {}).get("text", "")).replace("**", "")
+            what = f"ハブ「{a}」の吹き出し「{t if len(t) <= 14 else t[:14] + '…'}」への線"
+            if kind == "吹き出し":
+                fix = f"「{a}」か「{b}」の items の順序を変える。解消しなければ、その項目を簡潔にする"
+        report.append(f"✗ {what}が、{'中心の箱' if j < 0 else f'ハブ「{b}」の{kind}'}を横切ります（{fix}）")
+    if len(cross) > 5:
+        report.append(f"✗ ほかに {len(cross) - 5} 本の線が、ほかのハブの部品を横切ります")
     if any(missing):
         report.append("  → 次の順に簡潔にする（項目の削除・文字の縮小はしない）: "
                       "① 上の帯の sub・要旨の行・下の帯が 2 行なら目安まで（絵の面積が増える）"
@@ -663,7 +998,7 @@ def draw_canvas(slide, spec, x, y, w, h, pt, report, fig_dir: Path):
         report.append(ratio + "（まず材料から項目を追加する。それでも余れば figure_size: 1.25〜1.5 で図を拡大する）")
 
     # 3) 線（中心とハブ、ハブと吹き出し）
-    for hub, color, hr, figs, callouts in placed:
+    for hub, color, hr, figs, callouts, _ in placed:
         mid = (hr[0] + hr[2] / 2, hr[1] + hr[3] / 2)
         line(slide, c_mid[0], c_mid[1], mid[0], mid[1], tint(color, 0.35), width=3.0)
         for (bx, by, bw, bh), _ in callouts:
@@ -671,7 +1006,7 @@ def draw_canvas(slide, spec, x, y, w, h, pt, report, fig_dir: Path):
 
     # 4) 図・吹き出し・札・中心
     if oval:     # 楕円を先にすべて描画し、文字はすべてその上に置く（楕円どうしは重なってよい。文字の箱は重ならない）
-        for hub, color, hr, figs, callouts in placed:
+        for hub, color, hr, figs, callouts, _ in placed:
             for (bx, by, bw, bh), _ in callouts:
                 mx, my = bx + bw / 2, by + bh / 2
                 ex0, ex1 = max(x, mx - bw * OVAL_K / 2), min(x + w, mx + bw * OVAL_K / 2)   # 絵の面からはみ出さない
@@ -687,13 +1022,15 @@ def draw_canvas(slide, spec, x, y, w, h, pt, report, fig_dir: Path):
             tf = capb.text_frame
             tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = Pt(0)
             M.write_paras(capb, cap_ps, align=PP_ALIGN.CENTER)
-    for hub, color, hr, figs, callouts in placed:
+    for hub, color, hr, figs, callouts, cap in placed:
         for (bx, by, bw, bh), ps in callouts:
             if oval:     # 枠も塗りもない文字の箱（楕円の上）
                 M.write_paras(M.box(slide, bx, by, bw, bh), ps)
             else:        # 白地にハブの色の枠
                 b = rounded(M.box(slide, bx, by, bw, bh, fill="FFFFFF", line=color, line_w=0.75), 0.18)
                 M.write_paras(b, ps)
+        if cap:      # サブタイトル: 淡いハブの色の箱（吹き出しの枠とも札の塗りとも見分ける）
+            M.write_paras(rounded(M.box(slide, *cap[0], fill=tint(color, SUB_TINT)), 0.3), cap[1])
         hb = rounded(M.box(slide, *hr, fill=color, line="FFFFFF", line_w=1.25), 0.5)
         M.write_paras(hb, [{"runs": M.emph_runs(hub.get("name", ""), hub_pt, True, "FFFFFF"), "pt": hub_pt}],
                       anchor=MSO_ANCHOR.MIDDLE, align=PP_ALIGN.CENTER)

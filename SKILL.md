@@ -7,7 +7,7 @@ description: |
   トリガー: "/kasumigaseki-mandala", "霞が関曼荼羅にして", "段組みで曼荼羅に", "曼荼羅を作って", "政策動向を 1 枚にまとめて", "ポンチ絵 1 枚に"
 compatibility: 必須は bash と Python 3.9 以上（python-pptx・Pillow・PyYAML。無ければ scripts/run --setup で用意する）。あれば使うもの：poppler・pandoc・markitdown・curl・PowerPoint（WSL から。powershell.exe と wslpath が必要）・LibreOffice・fontconfig（fc-match）。無いものは、そう報告して別の手段で補う。
 metadata:
-  version: "1.6"
+  version: "1.7"
 ---
 
 # kasumigaseki-mandala スキル
@@ -81,6 +81,7 @@ Markdown の材料（まとめ・スライドの原稿・メモ）は、見出�
 ### 3P picture の骨組みと図
 
 - **骨組み**：`center`（主題を一語で。`sub` に司令塔・根拠）・`tagline`（資料全体の要旨を一文で）・`hubs`（節を再編して 6〜8 個。2 の項目は**全部**どれかのハブへ）
+- **ハブのサブタイトル（`hubs[].sub`）**：そのハブの要点を一文で（40 字まで）。材料にある言い回しと数字で書き、項目の見出しの繰り返しにしない。札に添えて描画する（角のハブは中心と札を結ぶ線の上の空きに入り、中心の近くの隙間を埋める）
 - **上の帯（`formula`）と下の帯（`band`）**：`<skill_dir>/examples/bands.yaml` の型（上下それぞれ 10 種類）から、材料の言葉で 1 つずつ選ぶ（「柱」→ `product`・`pillars`、「総額」→ `sum`、「好循環」→ `cycle`、「工程表」→ `roadmap`、「概算要求」→ `budget` など。対応は同ファイルの冒頭）。材料に無い骨格は作らない。決め手が無ければ `product`＋`schedule`
 - **図の候補**：`$R figures.py list <base>.yaml` が、図を抽出できるもの（材料の PDF・Markdown が参照している画像・PDF にすれば抽出できる PowerPoint）を出力する。絵（イラスト・写真・図解）がありそうなものを、図を置くハブの数だけ `figures[]` に書き、ハブの `figure` から id で参照する。表と文字だけの資料は選ばない。余裕があれば外周の角のハブに 2 枚まで
 - **取り込みと切り出し**：`$R figures.py fetch <base>.yaml` が出力した画像を Read で確認して `page`・`crop` を書き（`page` を書いたら fetch をやり直す）、`$R figures.py crop <base>.yaml` で切り出す
