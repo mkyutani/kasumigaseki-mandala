@@ -313,7 +313,7 @@ def fit_width(ps, ww) -> float:
     inner = ww - 2 * M.PAD
     need = 0.0
     for q in ps:
-        runs = [(t, pt, b) for t, pt, b, _ in q["runs"]]
+        runs = [(t, pt, b) for t, pt, b, *_ in q["runs"]]
         hang = q.get("hang", 0.0)
         n = M.wrap_lines(runs, inner - hang)
         lo, hi = hang + 1.0, inner                 # 内側の幅 hi で n 行に収まる（wrap_lines() は幅 0 で停止しない）
@@ -413,7 +413,7 @@ def place_extras(extras, fig_dir, placed, cells_of, c_rect, canvas, cap_pt, repo
         with Image.open(path) as im:
             iw, ih = im.size
         cap = f.get("caption")
-        cap_ps = [{"runs": [(cap, cap_pt, False, "595959")], "pt": cap_pt}] if cap else None
+        cap_ps = [{"runs": M.emph_runs(cap, cap_pt, False, "595959"), "pt": cap_pt}] if cap else None
         hub = str(f.get("hub") or "")
         k = names.index(hub) if hub in names else None
         if hub and k is None:
@@ -783,7 +783,7 @@ def draw_canvas(slide, spec, x, y, w, h, pt, report, fig_dir: Path):
             from PIL import Image
             iw, ih = Image.open(path).size
             cap = (fig_specs.get(fid) or {}).get("caption")
-            cap_ps = [{"runs": [(cap, cap_pt, False, "595959")], "pt": cap_pt}] if cap else None
+            cap_ps = [{"runs": M.emph_runs(cap, cap_pt, False, "595959"), "pt": cap_pt}] if cap else None
             s_ = min(fw_max / iw, (fh_max - (M.pitch(cap_pt) if cap else 0.0)) / ih)
             fw, fh = iw * s_, ih * s_
             blocks.append((path, fw, fh, cap_ps, M.paras_height(cap_ps, fw) if cap_ps else 0.0))
@@ -1072,7 +1072,7 @@ def draw_canvas(slide, spec, x, y, w, h, pt, report, fig_dir: Path):
         if ps is None:
             what = f"中心からハブ「{a}」の札への線"
         else:
-            t = str(item_of.get(id(ps), {}).get("text", "")).replace("**", "")
+            t = M.plain(item_of.get(id(ps), {}).get("text", ""))
             what = f"ハブ「{a}」の吹き出し「{t if len(t) <= 14 else t[:14] + '…'}」への線"
             if kind == "吹き出し":
                 fix = f"「{a}」か「{b}」の items の順序を変える。解消しなければ、その項目を簡潔にする"

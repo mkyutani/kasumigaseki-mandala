@@ -19,7 +19,7 @@ font_pt: 6
 sources: inline
 figure_size: 0.85
 callout: frame
-footer: "出典: 内閣官房 日本成長戦略会議（第7回）・経済財政諮問会議 合同会議 資料1・3・4・5・7（https://www.cas.go.jp/jp/seisaku/nipponseichosenryaku/kaigi/dai7/gijishidai.html）、地域未来戦略・同政策パッケージ（https://www.cas.go.jp/jp/seisaku/chiikimirai/）をもとに Miki Yutani が作成。図は枠のみ"
+footer: "出典: 内閣官房 [日本成長戦略会議（第7回）・経済財政諮問会議 合同会議 資料1・3・4・5・7](https://www.cas.go.jp/jp/seisaku/nipponseichosenryaku/kaigi/dai7/gijishidai.html)、[地域未来戦略・同政策パッケージ](https://www.cas.go.jp/jp/seisaku/chiikimirai/)をもとに Miki Yutani が作成。図は枠のみ"
 
 formula:
   type: product

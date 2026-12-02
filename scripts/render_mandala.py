@@ -139,17 +139,55 @@ def wrap_lines(runs, width_pt: float, first_indent: float = 0.0, indent: float =
     return lines
 
 
-# ---------- 文字の装飾（**…** を強調） ----------
+# ---------- 文字の装飾（Markdown の書き方: **強調**・[内容](URL)） ----------
 
-def emph_runs(text: str, pt: float, bold=False, color=None):
-    out = []
-    for i, part in enumerate(re.split(r"\*\*(.+?)\*\*", text or "")):
-        if not part:
-            continue
-        if i % 2:
-            out.append((part, pt, True, ACCENT))
+LINK = r"\[([^\[\]\n]+)\]\((https?://[^\s()]+)\)"
+MARKUP = re.compile(r"\*\*(.+?)\*\*|" + LINK)       # 左から順に、最初に現れたものを解釈する
+URL = re.compile(r"https?://")
+
+
+def emph_runs(text, pt: float, bold=False, color=None, url=None):
+    """YAML の文字を run の列にする。**…** は強調（赤の太字）、[内容](URL) はリンク（内容だけを表示し、文字の色は変えず
+    下線を付ける）。入れ子にできる（**[内容](URL)**・[**内容**](URL)）。
+    run は (text, pt, bold, color)。リンクは 5 つ目に URL を付けた (text, pt, bold, color, URL)。
+    折り返しの見積もり・計測は表示される文字だけで行う（** と URL は幅に入らない）。"""
+    text, out, k = str(text or ""), [], 0
+
+    def put(t):
+        if t:
+            out.append((t, pt, bold, color, url) if url else (t, pt, bold, color))
+    for m in MARKUP.finditer(text):
+        put(text[k:m.start()])
+        if m.group(1) is not None:
+            out += emph_runs(m.group(1), pt, True, ACCENT, url)
         else:
-            out.append((part, pt, bold, color))
+            out += emph_runs(m.group(2), pt, bold, color, m.group(3))
+        k = m.end()
+    put(text[k:])
+    return out
+
+
+def plain(text) -> str:
+    """表示される文字（装飾の記号を除き、[内容](URL) を内容だけにしたもの）。字数・数字の照合に使う。"""
+    return "".join(r[0] for r in emph_runs(text, 1.0))
+
+
+def bare_urls(spec) -> list:
+    """描画する文字のうち、URL が [内容](URL) の形でなくそのまま書かれている場所（footer・hubs#1.items#3.points#2 など）。
+    材料（materials）と図の取得先（figures の doc）は描画しないので除く。"""
+    out = []
+
+    def walk(v, where):
+        if isinstance(v, dict):
+            for k, x in v.items():
+                if k not in ("materials", "doc"):
+                    walk(x, f"{where}.{k}" if where else str(k))
+        elif isinstance(v, list):
+            for i, x in enumerate(v, 1):
+                walk(x, f"{where}#{i}")
+        elif isinstance(v, str) and URL.search(re.sub(LINK, "", v)):
+            out.append(where)
+    walk(spec, "")
     return out
 
 
@@ -160,10 +198,15 @@ def item_runs(item: dict, pt: float, color: str, sources: str):
     if item.get("date"):
         runs.append((f"{item['date']} ", pt, True, color))
     runs += emph_runs(item.get("text", ""), pt, bool(item.get("em")))
-    if sources == "inline" and item.get("src"):
-        src = item["src"] if isinstance(item["src"], list) else [item["src"]]
-        runs.append(("〔" + "；".join(src) + "〕", pt * 0.85, False, GRAY))
-    return runs
+    return runs + src_runs(item, pt, sources)
+
+
+def src_runs(item: dict, pt: float, sources: str):
+    """項目の出典（〔…；…〕。灰色の細字）の run。sources が inline でないとき・src の無い項目は []。"""
+    if sources != "inline" or not item.get("src"):
+        return []
+    src = item["src"] if isinstance(item["src"], list) else [item["src"]]
+    return emph_runs("〔" + "；".join(map(str, src)) + "〕", pt * 0.85, False, GRAY)
 
 
 def head_underline(item: dict, start: int, runs: list, sources: str):
@@ -171,7 +214,7 @@ def head_underline(item: dict, start: int, runs: list, sources: str):
     下線は字の幅を変えないので、折り返し（行数の見積もり・計測）には関係しない。"""
     if not item.get("em"):
         return (0, 0)
-    return (start, len(runs) - (1 if sources == "inline" and item.get("src") else 0))
+    return (start, len(runs) - len(src_runs(item, 1.0, sources)))
 
 
 # ---------- PPTX への書き込み ----------
@@ -224,8 +267,25 @@ def _set_face(run):
         el.set("typeface", FACE)
 
 
+HLINK_CLR = "{A12FA001-AC4F-418D-AE19-62706E023703}"     # リンクの文字の色を指定する拡張（Office 2019 以降）
+HLINK_NS = "http://schemas.microsoft.com/office/drawing/2018/hyperlinkcolor"
+
+
+def link(run, url: str):
+    """run をリンクにする。文字の色は run の色のまま（PowerPoint の既定ではテーマの青になり、強調の赤や
+    濃い地の白い文字も青になる）。下線は PowerPoint が付ける。書体の指定（a:latin・a:ea）より後に呼ぶ（rPr の子の順序）。"""
+    run.hyperlink.address = url
+    click = run._r.get_or_add_rPr().find(qn("a:hlinkClick"))
+    lst = click.makeelement(qn("a:extLst"), {})
+    ext = lst.makeelement(qn("a:ext"), {"uri": HLINK_CLR})
+    ext.append(ext.makeelement(f"{{{HLINK_NS}}}hlinkClr", {"val": "tx"}))
+    lst.append(ext)
+    click.append(lst)
+
+
 def write_paras(shape, paras, anchor=MSO_ANCHOR.TOP, align=PP_ALIGN.LEFT):
-    """paras = [{"runs": [(text, pt, bold, color)], "pt": 行の基準 pt, "hang": 字下げ pt, "after": 段落後 pt}]"""
+    """paras = [{"runs": [(text, pt, bold, color[, URL])], "pt": 行の基準 pt, "hang": 字下げ pt, "after": 段落後 pt}]
+    URL の付いた run（emph_runs() が [内容](URL) から作る）はリンクにする。"""
     tf = shape.text_frame
     tf.vertical_anchor = anchor
     for i, p in enumerate(paras):
@@ -239,7 +299,7 @@ def write_paras(shape, paras, anchor=MSO_ANCHOR.TOP, align=PP_ALIGN.LEFT):
             pPr.set("marL", str(int(Pt(p["hang"]))))
             pPr.set("indent", str(-int(Pt(p["hang"]))))
         u0, u1 = p.get("u", (0, 0))                   # 下線を引く run の範囲（強調する項目の見出し）
-        for k, (text, pt, bold, color) in enumerate(p["runs"]):
+        for k, (text, pt, bold, color, *url) in enumerate(p["runs"]):
             r = para.add_run()
             r.text = text
             r.font.size = Pt(pt)
@@ -248,6 +308,8 @@ def write_paras(shape, paras, anchor=MSO_ANCHOR.TOP, align=PP_ALIGN.LEFT):
             if u0 <= k < u1:
                 r.font.underline = True
             _set_face(r)
+            if url:
+                link(r, url[0])
 
 
 MEASURED: dict = {}    # 段落と幅 → PowerPoint が実際に折り返した行数（measure() と load_measured() が格納する）
@@ -257,7 +319,7 @@ MEASURE_FORMAT = 1     # write_paras() の段落の構成（字下げ・行間�
 
 
 def _key(p, width):
-    return (tuple((t, pt, bool(b)) for t, pt, b, _ in p["runs"]), p["pt"], round(p.get("hang", 0.0), 2),
+    return (tuple((t, pt, bool(b)) for t, pt, b, *_ in p["runs"]), p["pt"], round(p.get("hang", 0.0), 2),
             round(width, 2))
 
 
@@ -270,7 +332,7 @@ def paras_height(paras, width) -> float:
             n = MEASURED[k]
             USED.add(k)
         else:
-            runs = [(t, pt, b) for t, pt, b, _ in p["runs"]]
+            runs = [(t, pt, b) for t, pt, b, *_ in p["runs"]]
             n = wrap_lines(runs, width - p.get("hang", 0.0), 0.0, 0.0)
             QUERIES[k] = (p, width)
         h += n * pitch(p["pt"]) + half(p.get("after", 0))
@@ -449,6 +511,10 @@ def render(spec: dict, out: Path, base: Path):
            for i, it in enumerate(g.get("items") or [], 1) if "pos" in it and item_pos(it) is None]
     if bad:
         report.append(f"✗ 項目の pos は outer か inner です（{len(bad)} 個。{bad[0]} など。印の無い項目として描画した）")
+    urls = bare_urls(spec)
+    if urls:
+        report.append(f"? URL がそのまま書かれています（{len(urls)} か所。{'・'.join(urls[:3])}{' など' if len(urls) > 3 else ''}）。"
+                      "[内容](URL) と書く（内容だけを表示し、URL はリンクにする）")
 
     inner_w = W - 2 * margin
     y = margin
@@ -477,7 +543,7 @@ def render(spec: dict, out: Path, base: Path):
         import picture
         bottom = H - margin
         if spec.get("footer"):
-            fp = [{"runs": [(spec["footer"], pt * 0.9, False, GRAY)], "pt": pt * 0.9}]
+            fp = [{"runs": emph_runs(spec["footer"], pt * 0.9, False, GRAY), "pt": pt * 0.9}]
             fh = paras_height(fp, inner_w)
             fb = box(slide, margin, bottom - fh, inner_w, fh)
             fb.text_frame.margin_top = fb.text_frame.margin_bottom = Pt(0)
@@ -534,7 +600,7 @@ def render(spec: dict, out: Path, base: Path):
     bottom = H - margin
     footer = spec.get("footer")
     if footer:
-        fp = [{"runs": [(footer, pt * 0.9, False, GRAY)], "pt": pt * 0.9}]
+        fp = [{"runs": emph_runs(footer, pt * 0.9, False, GRAY), "pt": pt * 0.9}]
         fh = paras_height(fp, inner_w)
         fb = box(slide, margin, bottom - fh, inner_w, fh)
         fb.text_frame.margin_top = fb.text_frame.margin_bottom = Pt(0)

@@ -41,5 +41,5 @@ def line(slide, x1, y1, x2, y2, color, width=0.75, dash=False, head=False):
 
 
 def text_w(runs) -> float:
-    """runs = [(text, pt, bold, color)] を 1 行に並べたときの幅（pt）。"""
-    return sum(M._w(ch, bool(b)) * pt for t, pt, b, _ in runs for ch in t)
+    """runs = [(text, pt, bold, color[, URL])] を 1 行に並べたときの幅（pt）。"""
+    return sum(M._w(ch, bool(b)) * pt for t, pt, b, *_ in runs for ch in t)

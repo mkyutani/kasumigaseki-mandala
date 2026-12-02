@@ -15,7 +15,7 @@ Claude が使う手順書は [SKILL.md](SKILL.md)。
   | `columns` | 全体の流れ・時系列の帯の下に、節ごとの色付きの箱を新聞の段組みで並べた一覧 | 動向を漏れなく一覧にする（読む資料） |
 
 - **元資料の図・写真を載せる**（picture）：資料にある写真や図解を切り出して、関係するテーマの近くに置く
-- **内容は資料どおり**：資料に書かれていることだけを載せ、各項目に出典を付ける。数字は資料と照合してから描画する
+- **内容は資料どおり**：資料に書かれていることだけを載せ、各項目に出典を付ける。数字は資料と照合してから描画する。出典などの URL は、資料名をリンクにして載せる
 - **PowerPoint と PDF で受け取れる**：PowerPoint は図形とテキストで組んであるので、開いてそのまま使える
 - **修正は言葉で頼める**：「この項目を足して」「段組みでも作って」などと依頼すると、作り直す
 - **見た目を選べる**：picture の吹き出しは、白地に色の枠か、枠なしの淡い楕円。上の帯（掛け算・積み上げ・好循環など）と下の帯（今後の予定・工程表・予算など）は 10 種類ずつの型から、資料に合うものを選ぶ（見本：[上の帯](images/bands.formula.png)・[下の帯](images/bands.band.png)）
@@ -127,6 +127,11 @@ Claude Code で、スラッシュコマンドか自然な言葉で依頼する�
 | `<base>.figures/` | 切り出した図（picture） |
 | `<base>.build/` | 作成の途中のもの（資料の写し・確認用の画像など） |
 
+YAML を直すときは、文字を Markdown の書き方で装飾できる（詳しくは [SKILL.md](SKILL.md) の「文字の書き方」）。
+
+- `**…**`：強調（赤の太字）。資料の要になる数字に使う
+- `[内容](URL)`：リンク。内容だけを表示し、PowerPoint・PDF でリンクになる（文字の色はそのままで、下線が付く）。URL は、そのまま書かずにこの形にする
+
 ## 処理の流れ
 
 ![処理の流れ: 材料を materials.py がテキストにし、Claude が書き方の例を見て YAML（正本）を書く。picture では figures.py が図を切り出す。verify.py が数字と分量を照合し、render_mandala.py が PPTX を描画し、to_pdf.py が PDF と確認用の PNG を作り、Claude が PNG を確認する。✗ や確認の指摘は YAML に反映して描画し直す](images/flow.png)
@@ -174,5 +179,5 @@ images/          完成例と上下の帯の型の見本の画像、README の�
 
 [MIT License](LICENSE)。Copyright (c) 2026 Miki Yutani
 
-- 完成例（`examples/seicho_senryaku.*`・`images/seicho_senryaku.*`）は、内閣官房の公開資料（公共データ利用規約 第1.0版）をもとに作成したもの。出典は各画像の下端に記載している。元資料の写真は掲載せず、同じ大きさの枠に置き換えている
+- 完成例（`examples/seicho_senryaku.*`・`images/seicho_senryaku.*`）は、内閣官房の公開資料（公共データ利用規約 第1.0版）をもとに作成したもの。出典は各画像の下端に記載している（元資料は[日本成長戦略会議（第7回）・経済財政諮問会議 合同会議の資料](https://www.cas.go.jp/jp/seisaku/nipponseichosenryaku/kaigi/dai7/gijishidai.html)と[地域未来戦略・同政策パッケージ](https://www.cas.go.jp/jp/seisaku/chiikimirai/)）。元資料の写真は掲載せず、同じ大きさの枠に置き換えている
 - 字幅表（`assets/bizudp_widths.json`）は、BIZ UDPゴシック（SIL Open Font License 1.1）の字幅から作成した
