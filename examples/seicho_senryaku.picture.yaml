@@ -2,7 +2,7 @@
 # 楕円の吹き出し（callout: oval）の版は seicho_senryaku.oval.picture.yaml（違いは callout の 1 行だけ）。書体・強調・配置を変えた版は seicho_senryaku.pop.picture.yaml。段組みの版は seicho_senryaku.columns.yaml。
 # 密度・言い回し・図の入れ方の参考にする。分量の目安を一部超える箇所があるが、描画で収まることを確認済み。
 # 材料は公開資料（資料1〜7 は https://www.cas.go.jp/jp/seisaku/nipponseichosenryaku/kaigi/dai7/ の shiryouN.pdf、地域未来戦略と政策パッケージは https://www.cas.go.jp/jp/seisaku/chiikimirai/pdf/ の 20260721_honbun.pdf・20260624_honbun.pdf）。パスは work/資料/ の下に置いた場合の例。
-# 図（figures）は資料3 から figures.py crop で切り出す。公開している画像は、元資料の写真の権利に配慮して、図を同じ大きさの枠に置き換えて描画したもの。
+# 図（figures）は資料3 から figures.py crop で切り出す。公開している画像は、元資料の写真の権利に配慮して、図を同じ大きさの枠に置き換えて描画したもの（作り直し方は make_images.md）。
 layout: picture
 title: 日本成長戦略・官民投資ロードマップ・地域未来戦略・骨太2026
 subtitle: 2026年7月21日 合同会議

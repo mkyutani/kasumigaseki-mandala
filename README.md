@@ -22,7 +22,7 @@ Claude が使う手順書は [SKILL.md](SKILL.md)。
 
 ## 完成例
 
-日本成長戦略会議（第7回）・経済財政諮問会議の合同会議（2026年7月21日）の資料など、公開資料から作成したもの。YAML は [examples/](examples/)、描画結果の画像は [images/](images/) にある。picture の図は、元資料の写真の権利に配慮して、同じ大きさの枠に置き換えてある（手元で作ると、資料から切り出した写真が入る）。
+日本成長戦略会議（第7回）・経済財政諮問会議の合同会議（2026年7月21日）の資料など、公開資料から作成したもの。YAML は [examples/](examples/)、描画結果の画像は [images/](images/) にある。picture の図は、元資料の写真の権利に配慮して、同じ大きさの枠に置き換えてある（手元で作ると、資料から切り出した写真が入る）。画像の作り直し方は [examples/make_images.md](examples/make_images.md)（Claude への指示書）。
 
 **picture（枠の吹き出し）**：[YAML](examples/seicho_senryaku.picture.yaml)
 
