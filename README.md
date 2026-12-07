@@ -22,25 +22,29 @@ Claude が使う手順書は [SKILL.md](SKILL.md)。
 
 ## 完成例
 
-日本成長戦略会議（第7回）・経済財政諮問会議の合同会議（2026年7月21日）の資料など、公開資料から作成したもの。YAML は [examples/](examples/)、描画結果の画像は [images/](images/) にある。picture の図は、元資料の写真の権利に配慮して、同じ大きさの枠に置き換えてある（手元で作ると、資料から切り出した写真が入る）。画像の作り直し方は [examples/make_images.md](examples/make_images.md)（Claude への指示書）。
+日本国憲法の条文（[e-Gov 法令検索](https://laws.e-gov.go.jp/law/321CONSTITUTION)）から作成したもの。YAML は [examples/](examples/)、描画結果の画像は [images/](images/) にある。条文には図が無いので、picture の例には、条文をもとに作図した三権分立の図を 1 枚、追加の図（吹き出しを置いたあとの隙間に入れる図）として入れた（原稿は [examples/kenpo.sanken.pik](examples/kenpo.sanken.pik)。pikslide で描画する）。図のある資料から作ると、資料から切り出した図がハブの近くに入る。YAML の `materials` に条文の URL を書いてあるので、`verify.py` で数字を照合するときは、材料をそのまま取得する。完成例を直すときの決まりと画像の作り直し方は [examples/make_images.md](examples/make_images.md)（Claude への指示書）。
 
-**picture（枠の吹き出し）**：[YAML](examples/seicho_senryaku.picture.yaml)
+**picture（枠の吹き出し）**：[YAML](examples/kenpo.picture.yaml)
 
-[![picture の完成例（枠の吹き出し）](images/seicho_senryaku.picture.png)](images/seicho_senryaku.picture.png)
+上の帯は柱と土台（`pillars`）、下の帯は統治の仕組みの組織図（`structure`）。小学校で習う 4 項目（象徴天皇・戦争の放棄・基本的人権・国民の三大義務）を強調した（`em: true` で太い枠と下線。見出しは `**…**` で囲んで赤の太字）。
 
-**picture（楕円の吹き出し）**：[YAML](examples/seicho_senryaku.oval.picture.yaml)
+[![picture の完成例（枠の吹き出し）](images/kenpo.picture.png)](images/kenpo.picture.png)
 
-[![picture の完成例（楕円の吹き出し）](images/seicho_senryaku.oval.picture.png)](images/seicho_senryaku.oval.picture.png)
+**picture（楕円の吹き出し）**：[YAML](examples/kenpo.oval.picture.yaml)
 
-**picture（書体・強調・配置を変えた例）**：[YAML](examples/seicho_senryaku.pop.picture.yaml)
+[![picture の完成例（楕円の吹き出し）](images/kenpo.oval.picture.png)](images/kenpo.oval.picture.png)
 
-枠の吹き出しの例と同じ内容で、書体を HGP創英角ﾎﾟｯﾌﾟ体にし（`font`）、要の 4 項目を強調し（`em: true`。太い枠と下線）、骨太の方針のハブを上・ロードマップのハブを下に置き（`arrange`）、3 項目を外側に寄せた（`pos: outer`）。HGP創英角ﾎﾟｯﾌﾟ体は Microsoft Office に付属する書体で、手元で描画するには、[必要なもの](#必要なもの)のとおり字幅表を作る。
+**picture（書体・強調・配置を変えた例）**：[YAML](examples/kenpo.pop.picture.yaml)
 
-[![picture の完成例（書体・強調・配置を変えた例）](images/seicho_senryaku.pop.picture.png)](images/seicho_senryaku.pop.picture.png)
+枠の吹き出しの例と同じ内容・強調で、書体を HGP創英角ﾎﾟｯﾌﾟ体にし（`font`）、権利の 2 つのハブを上と下に置き（`arrange`）、3 項目を外側に寄せた（`pos: outer`）。HGP創英角ﾎﾟｯﾌﾟ体は Microsoft Office に付属する書体で、手元で描画するには、[必要なもの](#必要なもの)のとおり字幅表を作る。
 
-**columns**：[YAML](examples/seicho_senryaku.columns.yaml)
+[![picture の完成例（書体・強調・配置を変えた例）](images/kenpo.pop.picture.png)](images/kenpo.pop.picture.png)
 
-[![columns の完成例](images/seicho_senryaku.columns.png)](images/seicho_senryaku.columns.png)
+**columns**：[YAML](examples/kenpo.columns.yaml)
+
+時系列の帯は、補則が定める公布から施行までの流れ。picture と同じ 4 項目を強調した（columns の `em: true` は太字と見出しの下線。見出しは赤の太字）。
+
+[![columns の完成例](images/kenpo.columns.png)](images/kenpo.columns.png)
 
 ## 必要なもの
 
@@ -129,7 +133,7 @@ Claude Code で、スラッシュコマンドか自然な言葉で依頼する�
 
 YAML を直すときは、文字を Markdown の書き方で装飾できる（詳しくは [SKILL.md](SKILL.md) の「文字の書き方」）。
 
-- `**…**`：強調（赤の太字）。資料の要になる数字に使う
+- `**…**`：強調（赤の太字）。資料の要になる数字に使う（強調を指示した項目では、見出し全体を囲む）
 - `[内容](URL)`：リンク。内容だけを表示し、PowerPoint・PDF でリンクになる（文字の色はそのままで、下線が付く）。URL は、そのまま書かずにこの形にする
 
 ## 処理の流れ
@@ -141,7 +145,7 @@ Claude が書くのは YAML（正本）だけで、座標・折り返し・は�
 1. **材料の収集**：`materials.py` が材料を `<base>.build/sources/` に複写し、テキストにする（PDF は pdftotext、Word・HTML は pandoc、PowerPoint・Excel は markitdown。URL は curl でダウンロードしてから）
 2. **YAML を書く**：Claude が材料のテキストを読み、[examples/](examples/) の書き方の例（`picture.yaml`・`columns.yaml`・`bands.yaml`）に沿って、項目を漏れなく `<base>.yaml` に書く。picture では項目をハブに再編し、上の帯と下の帯の型を選ぶ
 3. **図の切り出し**（picture）：`figures.py list` が図を抽出できる材料を挙げ、`figures.py fetch` が YAML の `figures[]` に書いたページを画像にする。Claude がその画像を見て `page`・`crop` を YAML に書き、`figures.py crop` が `<base>.figures/<id>.png` に切り出す
-4. **照合**：`verify.py` が、YAML の数字が材料のテキストにあるか（✗）と、字数・個数が分量の目安に収まるか（?）を確認する
+4. **照合**：`verify.py` が、YAML の数字が材料のテキストにあるか（✗）と、字数・個数が分量の目安に収まるか（?）を確認する。材料の漢数字（法令の「第百三条」「三分の二」など）は、算用数字に直したものとも照合する
 5. **描画**：`render_mandala.py` が YAML から PPTX を作る。箱の高さは、書体の字幅表で行数を見積もり、PowerPoint が使えれば実際に折り返した行数を計測して決め直す。はみ出しは ✗ で出力する
 6. **確認**：`to_pdf.py` が PDF と確認用の PNG を作り、Claude が PNG を見て、文字のはみ出し・箱の重なり・図の切り出しの具合・列の切れ目などを確認する
 
@@ -155,7 +159,7 @@ README.md        この文書
 LICENSE          ライセンス（MIT）
 scripts/         スクリプト（scripts/run 経由で実行する）
 assets/          BIZ UDPゴシックの字幅表（bizudp_widths.json。ほかの書体の表は ~/.cache に作る）
-examples/        YAML の書き方の例（picture.yaml・columns.yaml）、上下の帯の型の見本（bands.yaml）、完成例の YAML
+examples/        YAML の書き方の例（picture.yaml・columns.yaml）、上下の帯の型の見本（bands.yaml）、完成例の YAML と三権分立の図・その原稿
 images/          完成例と上下の帯の型の見本の画像、README の図とその原稿
 ```
 
@@ -179,5 +183,6 @@ images/          完成例と上下の帯の型の見本の画像、README の�
 
 [MIT License](LICENSE)。Copyright (c) 2026 Miki Yutani
 
-- 完成例（`examples/seicho_senryaku.*`・`images/seicho_senryaku.*`）は、内閣官房の公開資料（公共データ利用規約 第1.0版）をもとに作成したもの。出典は各画像の下端に記載している（元資料は[日本成長戦略会議（第7回）・経済財政諮問会議 合同会議の資料](https://www.cas.go.jp/jp/seisaku/nipponseichosenryaku/kaigi/dai7/gijishidai.html)と[地域未来戦略・同政策パッケージ](https://www.cas.go.jp/jp/seisaku/chiikimirai/)）。元資料の写真は掲載せず、同じ大きさの枠に置き換えている
+- 完成例（`examples/kenpo.*`・`images/kenpo.*`）は、日本国憲法の条文をもとに作成したもの。憲法その他の法令は、著作権法第13条第1号により著作権の対象にならない。条文は [e-Gov 法令検索](https://laws.e-gov.go.jp/law/321CONSTITUTION)から取得し、同サイトの利用規約に従って、出典と、条文をもとに作成したこと（編集・加工したこと）を各画像の下端に記載している
+- 完成例の三権分立の図（`examples/kenpo.sanken.*`）は、条文をもとに作者が作図したもの
 - 字幅表（`assets/bizudp_widths.json`）は、BIZ UDPゴシック（SIL Open Font License 1.1）の字幅から作成した

@@ -38,7 +38,7 @@ metadata:
 
 `<base>` ＝ `<work>/<name>.<型>`（例 `work/keikaku.picture`）。スクリプトは YAML の名前から残りの名前を決める。
 
-- `<base>.yaml`：正本。`<skill_dir>/examples/picture.yaml`・`columns.yaml` を複写して書く（注記に分量の目安）。完成例は picture が `examples/seicho_senryaku.picture.yaml`（楕円の吹き出しの版は `seicho_senryaku.oval.picture.yaml`、書体・強調・配置を変えた版は `seicho_senryaku.pop.picture.yaml`）、columns が `seicho_senryaku.columns.yaml`（描画結果はそれぞれ `<skill_dir>/images/` の同名の PNG）
+- `<base>.yaml`：正本。`<skill_dir>/examples/picture.yaml`・`columns.yaml` を複写して書く（注記に分量の目安）。完成例は picture が `examples/kenpo.picture.yaml`（楕円の吹き出しの版は `kenpo.oval.picture.yaml`、書体・強調・配置を変えた版は `kenpo.pop.picture.yaml`）、columns が `kenpo.columns.yaml`（日本国憲法の条文から作成。材料に図が無いので、picture の例の図は、条文をもとに作図した三権分立の図 1 枚を追加の図として入れたもの。ふだんは材料から切り出した図だけを使う。描画結果はそれぞれ `<skill_dir>/images/` の同名の PNG）
 - `<base>.pptx`・`<base>.pdf`：成果物。PPTX は YAML から生成するので直接修正しない
 - `<base>.figures/`：切り出した図（picture）
 - `<base>.build/`：途中のもの。材料の写し（`sources/`）を含むので、社外秘の資料を使ったときは `<work>` ごと他者に渡さない（渡すのは PPTX・PDF）
@@ -53,10 +53,10 @@ R=<skill_dir>/scripts/run    # 以下 $R <スクリプト>.py <引数>
 
 ## 文字の書き方（両方の型で共通）
 
-- 項目（`hubs[].items[]`・`sections[].items[]`）は `date`・`text`（見出し）・`points`（下位の箇条書き。体言止め、1 つ 1 行）・`src`（描画する短い出典）・`from`（材料の id。照合先）
-- `**…**` は強調（赤・太字）。資料の要になる数字に、1 項目 1 か所まで
+- 項目（`hubs[].items[]`・`sections[].items[]`）は `label`（見出しの前に、項目の色の太字で出す短い語。日付・分野名など。旧名の `date` も受け付ける）・`text`（見出し）・`points`（下位の箇条書き。体言止め、1 つ 1 行）・`src`（描画する短い出典）・`from`（材料の id。照合先）
+- `**…**` は強調（赤・太字）。資料の要になる数字に、1 項目 1 か所まで（強調するよう指示された項目では、`em: true` に加えて見出し（`text`）全体を囲む）
 - URL は `[内容](URL)` と書く（Markdown のリンク。描画では内容だけを表示してリンクにし、文字の色は変えず下線を付ける）。footer の出典に限らず、項目の `text`・`points`・`src`、`notes`、図の `caption`、`meta`・`lead` などでも同じ（材料の Markdown・Web ページのリンクを引き写すときも）。内容は資料名・ページ名など、指す先がわかる語にする（「こちら」「リンク」にしない）。URL をそのまま書くと描画で `?` が出る。`materials` の `url` と `figures` の `doc` は取得先なので、URL をそのまま書く
-- `em: true` は項目の強調（文字をすべて太字にして見出しの行に下線を引き、picture では枠を太く、楕円を濃くする）。強調するよう指示された項目に付ける
+- `em: true` は項目の強調（文字をすべて太字にして見出し（`text`）に下線を引き、picture では枠を太く、楕円を濃くする）。強調するよう指示された項目に付ける
 - `pos: outer`・`pos: inner` は項目の位置の目安。picture では、outer はなるべく外枠の側、inner はなるべく札の近くに置く（空きが無ければ別の位置）。columns では、節の中を inner → 印なし → outer の順に並べる（同じなら YAML の順）。位置を指示された項目に付ける（「〜はなるべく外側に」なら、条件に合う項目を Claude が判断して `outer` を付ける）
 - `**`・`[` から始まる値・`:` を含む値（`[内容](URL)` を含む値はこれに当たる）・`{…}` や `[…]` の中で `,` を含む値（`1兆2,000億円` など）は `"…"` で囲む
 
@@ -95,12 +95,12 @@ Markdown の材料（まとめ・スライドの原稿・メモ）は、見出�
 
 ### 3C columns の仕上げ
 
-- `timeline`：`lead` と各節の日付から、月（または期）ごとに 1〜2 件、5〜7 区切り。今後の予定には `future: true`
+- `timeline`：`lead` と各節の項目の日付（`label`）から、月（または期）ごとに 1〜2 件、5〜7 区切り。今後の予定には `future: true`
 - `notes`：数字の食い違いなど、掲載しなかった理由（材料にあれば）
 
 ### 4 照合
 
-`$R verify.py <base>.yaml` が、数字が材料にあるか（`✗`）と、分量が目安に収まるか（`?`）を確認する。
+`$R verify.py <base>.yaml` が、数字が材料にあるか（`✗`）と、分量が目安に収まるか（`?`）を確認する。材料の漢数字（第百三条・三分の二・昭和二十一年）は算用数字に直したものとも照合するので、YAML には算用数字で書いてよい。図の無い材料（`figures` が無い）なら、図の枚数は確認しない。
 
 ### 5 描画
 

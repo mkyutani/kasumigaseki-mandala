@@ -15,7 +15,7 @@
 figures[] の書き方（spec.yaml）:
   figures:
     - id: fig1                       # 英数字。ハブの figure: から参照する
-      doc: m3                        # 材料の id／PDF か画像のパス／PDF か画像の URL
+      doc: m3                        # 材料の id／PDF か画像のパス（作業フォルダか YAML のフォルダから）／PDF か画像の URL
       page: 3                        # PDF のとき。fetch の一覧を確認して Claude が決める
       crop: [0.05, 0.15, 0.95, 0.90] # 左・上・右・下（ページや画像に対する比）。省略で全体
       caption: 〇〇の実証機（〇〇社）   # 図の下に付記する（render_mandala.py が描画する）
@@ -122,6 +122,8 @@ def resolve(doc, spec: dict, spec_path: Path) -> dict:
     if is_url(doc):
         return {"title": doc, "kind": kind_of(doc) if kind_of(doc) == "image" else "pdf", "url": doc}
     p = Path(doc).expanduser()
+    if not p.is_absolute() and not p.exists() and (spec_path.parent / p).exists():
+        p = spec_path.parent / p              # 作業フォルダに無ければ、YAML のあるフォルダから探す
     if p.exists():
         kind = kind_of(doc)
         if kind == "pptx":

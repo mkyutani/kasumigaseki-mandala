@@ -1,0 +1,34 @@
+# 三権分立の図（日本国憲法の完成例の picture に入れる図。条文をもとに作図した）。pikslide で描画する。
+#   pikslide kenpo.sanken.pik <出力>.pptx --png kenpo.sanken.png
+# 座標は計算で決めたもの（向きの違う 2 本の矢印を平行にずらし、円の縁で止める）。各辺の外側の矢印のラベルは外、
+# 内側の矢印のラベルは内に置く。矢印と条文:
+#   国会→内閣 指名・不信任（第67・69条）、内閣→国会 解散（第7・69条）、国会→裁判所 弾劾裁判（第64条）、
+#   裁判所→国会 違憲審査（法律。第81条）、内閣→裁判所 指名・任命（第6・79・80条）、裁判所→内閣 違憲審査（命令・処分。第81条）
+
+typeface = "BIZ UDPゴシック"
+large = 13pt
+medium = 11pt
+small = 8pt
+thickness = 0.018
+margin = 0.03
+arrowht = 0.07
+arrowwid = 0.055
+
+Kokkai: circle "国会" bold large color bg1 "立法権" small color bg1 radius 0.44 fill 0x38761d stroke off at (1.700, 1.720)
+Naikaku: circle "内閣" bold large color bg1 "行政権" small color bg1 radius 0.44 fill 0x5b2c83 stroke off at (0.450, 0.450)
+Saiban: circle "裁判所" bold large color bg1 "司法権" small color bg1 radius 0.44 fill 0x00707a stroke off at (2.950, 0.450)
+
+arrow from (1.330, 1.430) to (0.734, 0.824)
+arrow from (0.820, 0.740) to (1.416, 1.346)
+text "指名・不信任" at (0.776, 1.380)
+text "解散" at (1.246, 0.917)
+
+arrow from (2.070, 1.430) to (2.666, 0.824)
+arrow from (2.580, 0.740) to (1.984, 1.346)
+text "弾劾裁判" at (2.582, 1.338)
+text "違憲審査" at (2.068, 0.832)
+
+arrow from (2.484, 0.390) to (0.916, 0.390)
+arrow from (0.916, 0.510) to (2.484, 0.510)
+text "違憲審査" at (1.700, 0.300)
+text "指名・任命" at (1.700, 0.600)

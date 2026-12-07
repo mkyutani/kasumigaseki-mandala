@@ -5,7 +5,7 @@
 ① 照合する数字: 3 桁以上の数（1,913 → 1913 として）と、単位の付いた数（3割・5兆・610件・10万人・252システム…）。
 日付（6/24、6月24日、R8 など）と、2 桁以下で単位の無い数は照合しない。
 照合先: 項目の from（材料の id の列）があればその材料、無ければすべての材料（<name>.build/sources/<id>.txt）。
-全角・半角、桁区切りのカンマ、空白の違いは無視する。
+全角・半角、桁区切りのカンマ、空白の違いは無視する。材料の漢数字（第百三条・三分の二・昭和二十一年）は、算用数字に直したものとも照合する。
 
 見つからない数字だけを「✗」で 1 行ずつ出力する（何も無ければ「数字はすべて材料にありました」の 1 行）。
 
@@ -38,6 +38,28 @@ NUM = re.compile(r"(\d[\d,，]*(?:\.\d+)?)\s*([" + UNITS + r"]?)")
 def norm(s: str) -> str:
     s = unicodedata.normalize("NFKC", s)
     return re.sub(r"[\s,，]", "", s)
+
+
+KAN_DIGITS = "〇一二三四五六七八九"
+KAN_RUN = re.compile(r"[〇一二三四五六七八九十百千]+")
+
+
+def kansuji(text: str) -> str:
+    """漢数字を算用数字にする（第百三条 → 第103条、二〇二六 → 2026）。万・億・兆は単位として残す（三千万 → 3000万）。
+    一般・一部 なども 1般・1部 になるが、照合先に足すだけなので差し支えない。"""
+    def conv(m):
+        s = m.group(0)
+        if not any(c in "十百千" for c in s):
+            return "".join(str(KAN_DIGITS.index(c)) for c in s)
+        total, cur = 0, 0
+        for c in s:
+            if c in KAN_DIGITS:
+                cur = KAN_DIGITS.index(c)
+            else:
+                total += (cur or 1) * {"十": 10, "百": 100, "千": 1000}[c]
+                cur = 0
+        return str(total + cur)
+    return KAN_RUN.sub(conv, text)
 
 
 def numbers(text: str):
@@ -114,7 +136,7 @@ BUDGET = {
         "tagline.text": 55,
         "groups": (6, 8), "group.name": 16, "group.sub": 40, "group.items": (4, 6),
         "items": (35, 45), "chars": (2700, 3000),
-        "date": 8, "text": 25, "points": (0, 3), "point": 25, "item": 110, "src": 8,
+        "label": 8, "text": 25, "points": (0, 3), "point": 25, "item": 110, "src": 8,
         "band.label": 10, "band.label.schedule": 7, "band.lanes": (2, 3), "band.periods": (3, 6),
         "band.lane": 14, "band.leaves": (2, 5), "band.node": 14,
         "figures": (4, 6), "group.figures": (0, 2),
@@ -153,9 +175,9 @@ def raw(s) -> int:
 
 
 LABEL = {   # 字数の上限の種類 → (1 件のときの名前, まとめて出力するときの名前)。無いものは場所の名前だけで出力する
-    "group.name": ("名前", "名前"), "group.sub": ("sub", "ハブの sub"), "text": ("text", "text"), "date": ("date", "date"),
-    "point": ("", "points 1 つ"), "item": ("1 項目（date＋text＋points）", "1 項目（date＋text＋points）"),
-    "src": ("src", "src"), "head": ("見出しの行（date＋text＋src）", "見出しの行（date＋text＋src）"),
+    "group.name": ("名前", "名前"), "group.sub": ("sub", "ハブの sub"), "text": ("text", "text"), "label": ("label", "label"),
+    "point": ("", "points 1 つ"), "item": ("1 項目（label＋text＋points）", "1 項目（label＋text＋points）"),
+    "src": ("src", "src"), "head": ("見出しの行（label＋text＋src）", "見出しの行（label＋text＋src）"),
     "timeline.line": ("", "timeline の 1 行"), "note": ("", "notes 1 件"),
     "band.label": ("label", "下の帯の label"), "band.text": ("text", "下の帯の text"),
     "band.bar": ("text", "工程表の帯の text"), "band.lane": ("name", "工程表の行の name"),
@@ -198,9 +220,9 @@ def budget(spec) -> list[str]:
         for i, it in enumerate(items, 1):
             where = f"{gname}「{name}」#{i}"
             pts = it.get("points") or []
-            n = chars(it.get("date")) + chars(it.get("text")) + sum(chars(p) for p in pts)
+            n = chars(M.item_label(it)) + chars(it.get("text")) + sum(chars(p) for p in pts)
             total_items += 1
-            total_chars += raw(it.get("date")) + raw(it.get("text")) + sum(raw(p) for p in pts)
+            total_chars += raw(M.item_label(it)) + raw(it.get("text")) + sum(raw(p) for p in pts)
             length(where, it.get("text"), "text")
             count(f"{where} points", len(pts), "points")
             for j, p in enumerate(pts, 1):
@@ -208,16 +230,16 @@ def budget(spec) -> list[str]:
             src = it.get("src") or []
             src = src if isinstance(src, list) else [src]
             if layout == "picture":
-                length(where, it.get("date"), "date")
+                length(where, M.item_label(it), "label")
                 length(where, None, "item", n)
                 if len(src) > 1:
                     out.append(f"? {where} src: {len(src)} 件（1 件まで）")
                 for x in src:
                     length(where, x, "src")
             elif spec.get("sources", "inline") == "inline":
-                length(where, None, "head", chars(it.get("date")) + chars(it.get("text")) + sum(chars(x) for x in src))
+                length(where, None, "head", chars(M.item_label(it)) + chars(it.get("text")) + sum(chars(x) for x in src))
     count("項目（全体）", total_items, "items")
-    count("本文の総字数（項目の date・text・points）", total_chars, "chars", "字")
+    count("本文の総字数（項目の label・text・points）", total_chars, "chars", "字")
 
     if layout == "picture":
         c = spec.get("center") or {}
@@ -227,8 +249,8 @@ def budget(spec) -> list[str]:
         tg = spec.get("tagline") or {}
         length("tagline.text", tg.get("text"), "tagline.text")
         bottom_budget(spec.get("band") or {}, length, count)
-        figs = [x for g in groups for x in ([g["figure"]] if isinstance(g.get("figure"), str) else g.get("figure") or [])]
-        count("図（全体）", len(figs), "figures", unit="枚")
+        if spec.get("figures"):                   # 図の無い材料（表と文字だけ）なら、枚数は確認しない
+            count("図（全体。追加の図を含む）", len(spec["figures"]), "figures", unit="枚")
         for g in groups:
             fs = g.get("figure")
             count(f"ハブ「{g.get('name', '')}」の図", 1 if isinstance(fs, str) else len(fs or []), "group.figures", unit="枚")
@@ -335,7 +357,10 @@ def main():
     M.set_face(spec)
     if not spec.get("materials"):
         sys.exit("spec に materials がありません（照合先が無い）")
-    texts = {k: norm(p.read_text(encoding="utf-8")) for k, p in MAT.collect(spec, sp, quiet=True).items()}
+    texts = {}
+    for k, p in MAT.collect(spec, sp, quiet=True).items():
+        t = p.read_text(encoding="utf-8")
+        texts[k] = norm(t) + "\n" + norm(kansuji(t))      # 漢数字を算用数字に直したものとも照合する
     alltext = "\n".join(texts.values())
     bad = 0
     for where, s, frm in walk(spec):

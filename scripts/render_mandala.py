@@ -191,12 +191,17 @@ def bare_urls(spec) -> list:
     return out
 
 
+def item_label(item: dict):
+    """項目の label（見出しの前に、項目の色の太字で出す短い語。日付・分野名など）。旧名の date も受け付ける。"""
+    return item.get("label", item.get("date"))
+
+
 def item_runs(item: dict, pt: float, color: str, sources: str):
-    """項目の見出しの行（日付・text・出典）。em: true の項目は text も太字（出典は灰色の細字のまま）。
+    """項目の見出しの行（label・text・出典）。em: true の項目は text も太字（出典は灰色の細字のまま）。
     下線は head_underline() が決める。"""
     runs = []
-    if item.get("date"):
-        runs.append((f"{item['date']} ", pt, True, color))
+    if item_label(item):
+        runs.append((f"{item_label(item)} ", pt, True, color))
     runs += emph_runs(item.get("text", ""), pt, bool(item.get("em")))
     return runs + src_runs(item, pt, sources)
 
@@ -210,11 +215,12 @@ def src_runs(item: dict, pt: float, sources: str):
 
 
 def head_underline(item: dict, start: int, runs: list, sources: str):
-    """em: true の項目の見出しの段落に付ける、下線の run の範囲 (start, 出典の手前)。それ以外は (0, 0)。
+    """em: true の項目の見出しの段落に付ける、下線の run の範囲（text の先頭から出典の手前まで。label には引かない）。
+    start は item_runs() の run が始まる位置。em でなければ (0, 0)。
     下線は字の幅を変えないので、折り返し（行数の見積もり・計測）には関係しない。"""
     if not item.get("em"):
         return (0, 0)
-    return (start, len(runs) - len(src_runs(item, 1.0, sources)))
+    return (start + (1 if item_label(item) else 0), len(runs) - len(src_runs(item, 1.0, sources)))
 
 
 # ---------- PPTX への書き込み ----------
